@@ -10,6 +10,8 @@
 2. **Pflicht und optional:** Blöcke mit **[PFLICHT]** immer vollständig ausfüllen. Liegen für einen Block mit **[OPTIONAL]** keine Informationen vor, unter die Überschrift nur "entfällt" schreiben und die Tabelle löschen.
 3. **Unbekannt:** Fehlt eine Information, "nn" eintragen. Niemals Inhalte erfinden.
 4. **Annahmen:** Abgeleitete, nicht bestätigte Angaben mit "[Annahme]" am Ende der Zelle markieren.
+   - Jede Annahme mit fachlicher oder rechtlicher Bedeutung erhält zusätzlich einen Eintrag in Block O.
+   - Annahmen dürfen nur als Arbeitshypothese modelliert werden und nicht als bestätigte Fachvorgabe.
 5. **IDs:** Feste Präfixe, zweistellig fortlaufend. Verweise zwischen Blöcken nur über diese IDs.
 
    | Präfix | Element | Vergeben in Block |
@@ -22,6 +24,7 @@
    | SYS01 | IT-System / Datenspeicher | I |
    | R01 | Regel / Vorgabe | J |
    | KPI01 | Kennzahl | L |
+   | O01 | Offene Frage / Annahme | O |
    | Q01 | Quelle | Q |
 
 6. **Bezeichnungen:** Schritte als Objekt + Verb im Infinitiv ("Antrag prüfen"). Ereignisse als Objekt + Partizip ("Antrag eingegangen"). Gateways als Frage ("Unterlagen vollständig?").
@@ -194,9 +197,25 @@
 | V01 | [TT.MM.JJJJ] | Ersterstellung | [Rolle] |
 
 ### M4 Freigabe
-| Freigegeben durch (Rolle) | Datum | Vermerk |
-| :--- | :--- | :--- |
-| [Prozesseigner] | [TT.MM.JJJJ oder "nn"] | [z.B. Freigabe nach Fachbereichs-Review] |
+| Freigegeben durch (Rolle) | Datum | Status | Vermerk |
+| :--- | :--- | :--- | :--- |
+| [Prozesseigner] | [TT.MM.JJJJ oder "nn"] | Entwurf / In Abstimmung / Freigegeben | [z.B. Freigabe nach Fachbereichs-Review] |
+
+## O Offene Fragen und Annahmen [PFLICHT]
+**BPMN-Ziel (ADONIS):** Keine direkten Modellelemente. Grundlage für Rückfragen, Review und Freigabeentscheidung.
+
+> **Ausfüllregel:**
+> - Eine Zeile je offener fachlicher, rechtlicher, Scope- oder technischen Frage.
+> - Kategorie ist genau einer der Werte: "Fachfrage", "Rechtsfrage", "Scope", "Technische Umsetzung", "Daten", "Darstellung".
+> - Wirkung ist genau einer der Werte: "blockierend", "nicht blockierend".
+> - Annahmen werden mit ihrer betroffenen ID und einem vorgeschlagenen Modellierungswert dokumentiert.
+> - Eine blockierende Frage sperrt die Freigabe des Steckbriefs und die Übernahme als bestätigte Prozessvorgabe.
+> - Keine Antwort erfinden: Offene Fragen bleiben mit Status "offen" stehen, bis eine fachlich zuständige Rolle antwortet.
+> - Status ist genau einer der Werte: "offen", "beantwortet", "zurückgestellt".
+
+| ID | Kategorie | Offene Frage oder Annahme | Bezug (ID) | Wirkung | Vorschlag / Annahme | Status | Quelle | Antwort / Entscheidung |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| O01 | [Kategorie] | [Konkrete, entscheidungsreife Frage] | [EV/S/G/MF/D/SYS/R/KPI-ID] | [blockierend / nicht blockierend] | [Arbeitsannahme oder "nn"] | offen | [Q-ID oder "–"] | nn |
 
 ---
 
@@ -385,4 +404,6 @@
 **Validierung**
 - [ ] Das Fachbereichs-Review durch Prozessbeteiligte ist erfolgt.
 - [ ] Die Kennzeichnung Ist oder Soll ist eindeutig (A).
-- [ ] Der Prozesseigner hat den Steckbrief freigegeben (M4).
+- [ ] Alle blockierenden Einträge in O sind beantwortet oder ausdrücklich zurückgestellt.
+- [ ] Jede fachlich oder rechtlich relevante Annahme ist in O erfasst und gekennzeichnet.
+- [ ] Der Prozesseigner hat den Steckbrief freigegeben (M4). ([ ] solange blockierende Fragen offen sind)

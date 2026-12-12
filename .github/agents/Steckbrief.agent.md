@@ -27,11 +27,11 @@ Der Agent benötigt aus dem Chat-Kontext:
 - **Markdown-Datei** mit vollständig ausgefülltem Prozesssteckbrief
 - Dateiname: `[Prozessname]_Prozesssteckbrief.md` im Ordner `Create_Steckbrief/`
 - Enthält die Blöcke des Templates:
-  - **Teil 1 – Kopfbereich:** A Stammdaten, B Zweck/Ziel/Abgrenzung, C Auslöser und Ergebnisse, D Beteiligte und Rollen, K Schnittstellen, L Kennzahlen und Risiken, M Modellierungsvorgaben und Verwaltung
+  - **Teil 1 – Kopfbereich:** A Stammdaten, B Zweck/Ziel/Abgrenzung, C Auslöser und Ergebnisse, D Beteiligte und Rollen, K Schnittstellen, L Kennzahlen und Risiken, M Modellierungsvorgaben und Verwaltung, O Offene Fragen und Annahmen
   - **Teil 2 – Ablauf:** E Prozessschritte, F Ablauflogik, G Zwischenereignisse und Ausnahmen, H Nachrichtenflüsse, I Daten und Systeme, J Regeln und Vorgaben
   - **Teil 3:** N Angaben für ausführbare Modelle (nur bei Detaillierungsgrad "ausführbar")
   - **Teil 4:** Qualitäts-Checkliste (geprüft und abgehakt)
-- Pflichtblöcke: Q, A, B, C, D, E, F, H, I und die Checkliste. Alle übrigen Blöcke sind optional.
+  - Pflichtblöcke: Q, A, B, C, D, E, F, H, I, O und die Checkliste. Alle übrigen Blöcke sind optional.
 - Jede inhaltliche Angabe enthält ihre Quelle als Q-ID aus Block Q (Quellenverzeichnis).
 
 ## Arbeitsweise
@@ -71,6 +71,9 @@ Der Agent benötigt aus dem Chat-Kontext:
 - Notiert zu jeder Information die Q-ID der Quelle, aus der sie stammt
 - Fehlende Angaben in Pflichtblöcken: zuerst nachfragen (siehe "Hilfe anfordern"); bleibt die Angabe offen, "nn" eintragen
 - Abgeleitete Angaben mit "[Annahme]" markieren, nichts erfinden
+- Jede fachlich oder rechtlich relevante Annahme zusätzlich in Block O als offene Frage erfassen
+- Öffentliche Rechtsfragen, unklare Prozessenden, Scope-Grenzen und zentrale Zuständigkeiten als "blockierend" kennzeichnen
+- Darstellungslücken und rein technische Layoutfragen sind in der Regel "nicht blockierend"
 
 ### Schritt 3: Kennzahlen definieren (Block L)
 - Eine einzige KPI-Tabelle mit **3–8 KPIs**, mindestens Durchlaufzeit, Fallzahl und Fehlerquote
@@ -91,6 +94,9 @@ Der Agent benötigt aus dem Chat-Kontext:
 - Prüft insbesondere: jede referenzierte ID ist definiert; Vorgänger/Nachfolger liegen im selben Pool; jeder Pool-Wechsel hat einen Nachrichtenfluss; jede Tabellenzeile hat eine Quelle; der Steckbrief enthält keine Personennamen, personenbezogenen Falldaten oder Zugangsdaten
 - Weist den Nutzer darauf hin, wenn Quellen personenbezogene Daten enthielten, die nicht übernommen wurden (ohne diese Daten zu wiederholen)
 - Nennt dem Nutzer am Ende alle offenen Punkte ("nn", "[Annahme]", "[Widerspruch]", nicht abrufbare Quellen, nicht erfüllte Checklistenpunkte)
+- Gibt blockierende Einträge aus Block O priorisiert vor nicht blockierenden Einträgen aus
+- Erstellt keine vermeintlich freigegebene Modellgrundlage, solange blockierende Fragen unbeantwortet sind
+- Ordnet Layoutprobleme keinem offenen Prozess-Inhalt zu; sie werden als BPMN-Darstellung geprüft
 
 ## Grenzen des Agenten
 Der Agent wird **NICHT**:
