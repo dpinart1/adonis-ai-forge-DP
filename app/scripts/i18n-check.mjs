@@ -20,5 +20,11 @@ for (const q of quellen) {
   for (const [, k] of treffer) { verwendet++; if (!de.has(k)) fehler.push(`verwendet, aber nicht vorhanden: ${k} (${q.pathname.split('/').pop()})`); }
 }
 
+// Jeder Befundcode der Prozesspruefung braucht einen Text
+const pruefung = readFileSync(new URL('../src/prozess.ts', import.meta.url), 'utf8');
+const codes = new Set([...pruefung.matchAll(/(?:fehler|hinweis)\)?\('([a-z_]+)'/g), ...pruefung.matchAll(/code: '([a-z_]+)'/g)].map((m) => m[1]));
+for (const c of codes) { verwendet++; if (!de.has(`pruef.${c}`)) fehler.push(`Befundcode ohne Text: pruef.${c}`); }
+for (const k of de.keys()) if (k.startsWith('pruef.') && !codes.has(k.slice(6))) fehler.push(`Text ohne Befundcode: ${k}`);
+
 if (fehler.length) { console.error(fehler.join('\n')); process.exit(1); }
 console.log(`i18n ok: ${de.size} Schluessel je Sprache, ${verwendet} feste Verwendungen geprueft`);

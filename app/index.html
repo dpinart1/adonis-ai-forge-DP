@@ -28,13 +28,15 @@
       <section id="seite-modell" class="seite">
         <div class="werkzeug">
           <button id="oeffnen" class="knopf knopf-haupt" data-i18n="modell.oeffnen"></button>
-          <input id="datei" type="file" accept=".bpmn,.xml" hidden>
+          <input id="datei" type="file" accept=".md,.json,.txt,.bpmn,.xml" hidden>
+          <button id="export" class="knopf" data-i18n="modell.export" disabled></button>
           <span class="fuell"></span>
           <button id="zoom-raus" class="knopf" data-i18n-aria="modell.zoom_raus" data-i18n-title="modell.zoom_raus">−</button>
           <span id="zoom-wert" class="zoom-wert gedaempft"></span>
           <button id="zoom-rein" class="knopf" data-i18n-aria="modell.zoom_rein" data-i18n-title="modell.zoom_rein">+</button>
           <button id="zoom-passend" class="knopf" data-i18n="modell.zoom_passend"></button>
         </div>
+        <div id="hinweise" class="kachel hinweise" hidden></div>
         <div class="modell-flaeche">
           <div class="kachel leinwand-kachel" id="abwurf">
             <div id="leinwand"></div>
@@ -45,6 +47,7 @@
             <div id="fehler" class="leer" hidden>
               <h2 data-i18n="zustand.fehler_titel"></h2>
               <p id="fehler-text" class="gedaempft"></p>
+              <ul id="fehler-liste" class="befunde"></ul>
             </div>
           </div>
           <aside class="kachel detail" id="detail" aria-live="polite"></aside>

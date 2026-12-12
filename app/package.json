@@ -1,6 +1,6 @@
 {
   "name": "bpmn-werkbank",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Lokale App: Prozessbeschreibung einlesen, als BPMN 2.0 anzeigen und exportieren",
@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "start": "node server/server.mjs",
     "check": "bash scripts/check.sh"
   },
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "typescript": "^5.6.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -2,6 +2,8 @@ import './styles.css';
 import glossar from './glossar.json';
 import { h, nach } from './dom';
 import { hat, setzeSprache, sprache, t } from './i18n';
+import { erzeuge } from './generator';
+import { leseText, pruefe as pruefeProzess, type Befund, type Prozess } from './prozess';
 import { Modell, type Beschreibung, type Farben, type Verweis } from './modell';
 import { akzentFarbe, akzentNamen, anwenden, farben, schriftStufen } from './tokens';
 import { laden, pruefe, speichern, zuruecksetzen, VORGABE, type Einstellungen, type Sprache, type Theme } from './zustand';
@@ -13,6 +15,9 @@ let seite = 'modell';
 let wahl: Beschreibung | null = null;
 let dateiname = '';
 let elemente = 0;
+let xml = '';
+let prozess: Prozess | null = null;
+let hinweise: Befund[] = [];
 
 const diagrammFarben = (): Farben => {
   const f = farben(e);
@@ -41,6 +46,7 @@ function alles(): void {
   zeichneKopf();
   zeigeSeite(seite);
   zeichneDetail();
+  zeichneHinweise();
   zeichneGlossar();
   zeichneEinstellungen();
 }
@@ -73,22 +79,60 @@ function zeigeSeite(name: string): void {
 }
 
 // ---------- Modell laden ----------
+const befundText = (b: Befund): string => t(`pruef.${b.code}`, b.werte);
+
+function zeichneHinweise(): void {
+  const ziel = nach('hinweise');
+  ziel.hidden = hinweise.length === 0;
+  if (!hinweise.length) return;
+  ziel.replaceChildren(h('details', {},
+    h('summary', {}, t('modell.hinweise', { anzahl: hinweise.length }),
+      h('button', { class: 'knopf', type: 'button', onclick: () => { hinweise = []; zeichneHinweise(); } }, t('modell.hinweise_zu'))),
+    h('ul', { class: 'befunde' }, ...hinweise.map((b) => h('li', {}, befundText(b))))));
+}
+
 async function ladeDatei(datei: File): Promise<void> {
   const fehler = nach('fehler');
-  const zeigeFehler = (text: string) => {
+  const zeigeFehler = (text: string, befunde: Befund[] = []) => {
     nach('fehler-text').textContent = text;
+    nach('fehler-liste').replaceChildren(...befunde.map((b) => h('li', {}, befundText(b))));
     fehler.hidden = false; nach('leer').hidden = true;
-    dateiname = ''; elemente = 0; zeigeSeite(seite);
+    dateiname = ''; elemente = 0; xml = ''; prozess = null; hinweise = [];
+    nach<HTMLButtonElement>('export').disabled = true;
+    zeichneHinweise(); zeigeSeite(seite);
   };
-  if (!/\.(bpmn|xml)$/i.test(datei.name)) { zeigeFehler(t('modell.fehler_typ', { name: datei.name })); return; }
+  const endung = /\.([a-z0-9]+)$/i.exec(datei.name)?.[1]?.toLowerCase() ?? '';
+  if (!['bpmn', 'xml', 'md', 'json', 'txt'].includes(endung)) { zeigeFehler(t('modell.fehler_typ', { name: datei.name })); return; }
   try {
-    const ergebnis = await modell.lade(await datei.text(), diagrammFarben());
-    dateiname = datei.name; elemente = ergebnis.elemente;
+    let inhalt = await datei.text();
+    let neuerProzess: Prozess | null = null;
+    let neueHinweise: Befund[] = [];
+    if (endung !== 'bpmn' && endung !== 'xml') {
+      // Prozessbeschreibung: JSON herausloesen, pruefen, BPMN berechnen
+      const gelesen = leseText(inhalt);
+      const ergebnis = 'roh' in gelesen ? pruefeProzess(gelesen.roh) : { prozess: null, befunde: [gelesen] };
+      const fehlerListe = ergebnis.befunde.filter((b) => b.art === 'fehler');
+      if (!ergebnis.prozess) { zeigeFehler(t('modell.fehler_prozess', { name: datei.name, anzahl: fehlerListe.length }), fehlerListe); return; }
+      neuerProzess = ergebnis.prozess;
+      neueHinweise = ergebnis.befunde;
+      inhalt = erzeuge(neuerProzess);
+    }
+    const ergebnis = await modell.lade(inhalt, diagrammFarben());
+    dateiname = datei.name; elemente = ergebnis.elemente; xml = inhalt; prozess = neuerProzess; hinweise = neueHinweise;
     fehler.hidden = true; nach('leer').hidden = true;
+    nach<HTMLButtonElement>('export').disabled = false;
+    zeichneHinweise(); zeichneDetail();
     zeigeSeite('modell');
   } catch (grund) {
     zeigeFehler(t('modell.fehler_datei', { name: datei.name, grund: grund instanceof Error ? grund.message : String(grund) }));
   }
+}
+
+function exportiereBpmn(): void {
+  if (!xml) return;
+  const link = h('a', { href: URL.createObjectURL(new Blob([xml], { type: 'application/xml' })), download: `${dateiname.replace(/\.[^.]+$/, '')}.bpmn` });
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 // ---------- Detail-Sidebar ----------
@@ -104,7 +148,14 @@ function verweisZeile(v: Verweis): HTMLElement {
 function zeichneDetail(): void {
   const ziel = nach('detail');
   if (!wahl) {
-    ziel.replaceChildren(h('h2', {}, t('detail.leer_titel')), h('p', { class: 'gedaempft' }, t('detail.leer_text')));
+    // Ohne Auswahl: Ueberblick ueber den Prozess, sofern eine Prozessbeschreibung geladen ist
+    ziel.replaceChildren(...(prozess ? [
+      h('span', { class: 'typ' }, t('detail.prozess')), h('h2', {}, prozess.name),
+      ...(prozess.zusammenfassung ? [h('h3', {}, t('detail.beschreibung')), h('p', {}, prozess.zusammenfassung)] : []),
+      h('h3', {}, t('detail.umfang')),
+      h('p', {}, t('detail.umfang_text', { pools: prozess.pools.length, schritte: prozess.schritte.length, nachrichten: prozess.nachrichten.length })),
+      h('hr', { class: 'trenner' }),
+    ] : []), h(prozess ? 'h3' : 'h2', {}, t('detail.leer_titel')), h('p', { class: 'gedaempft' }, t('detail.leer_text')));
     return;
   }
   const b = wahl;
@@ -204,6 +255,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 const dateiFeld = nach<HTMLInputElement>('datei');
 nach('oeffnen').addEventListener('click', () => dateiFeld.click());
 dateiFeld.addEventListener('change', () => { const d = dateiFeld.files?.[0]; if (d) void ladeDatei(d); dateiFeld.value = ''; });
+nach('export').addEventListener('click', exportiereBpmn);
 nach('zoom-rein').addEventListener('click', () => modell.zoome(1));
 nach('zoom-raus').addEventListener('click', () => modell.zoome(-1));
 nach('zoom-passend').addEventListener('click', () => modell.passend());

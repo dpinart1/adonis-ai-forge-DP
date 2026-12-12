@@ -1,7 +1,7 @@
 // Abnahme Slice S1 im echten Browser. Aufruf: node tests/e2e.mjs [node|python]
 // Braucht das gebaute Paket (dist/) und Playwright. Schreibt Bildschirmfotos nach tests/ausgabe/.
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -47,7 +47,7 @@ try {
   // Ausgangszustand: System-Theme dunkel, Deutsch, leere Flaeche
   pruefe(await seite.getAttribute('html', 'data-theme') === 'dunkel', 'System-Theme dunkel wird nicht uebernommen');
   pruefe(await seite.isVisible('#leer'), 'Leerer Zustand fehlt');
-  pruefe((await seite.textContent('#oeffnen')) === 'BPMN-Datei öffnen', 'Deutsche Beschriftung fehlt');
+  pruefe((await seite.textContent('#oeffnen')) === 'Datei öffnen', 'Deutsche Beschriftung fehlt');
 
   // Alle Beispielmodelle laden
   const dateien = readdirSync(beispiele).filter((f) => f.endsWith('.bpmn')).sort();
@@ -103,7 +103,7 @@ try {
 
   // Sprache Englisch
   await seite.click('#kopf-sprache button[data-wert="en"]');
-  pruefe((await seite.textContent('#oeffnen')) === 'Open BPMN file', 'Englische Beschriftung fehlt');
+  pruefe((await seite.textContent('#oeffnen')) === 'Open file', 'Englische Beschriftung fehlt');
   text = await detail();
   pruefe(/DESCRIPTION/i.test(text), 'Sidebar wird nicht uebersetzt');
   pruefe(await seite.getAttribute('html', 'lang') === 'en', 'lang-Attribut folgt der Sprache nicht');
@@ -157,6 +157,60 @@ try {
   await seite.setInputFiles('#datei', join(beispiele, dateien[0]));
   await seite.waitForFunction((n) => document.getElementById('dateiname').textContent.startsWith(n), dateien[0]);
   pruefe(await seite.isHidden('#fehler'), 'Fehlermeldung bleibt nach erfolgreichem Laden stehen');
+
+  // ---------- Prozessbeschreibung (Markdown mit Prozess-JSON) einlesen ----------
+  pruefe(await seite.isDisabled('#export') === false, 'Export ist bei geladenem Modell gesperrt');
+  const faelle2 = join(hier, 'faelle');
+  for (const f of readdirSync(faelle2).filter((x) => x.endsWith('.md')).sort()) {
+    await seite.setInputFiles('#datei', join(faelle2, f));
+    await seite.waitForFunction((n) => document.getElementById('dateiname').textContent.startsWith(n) || !document.getElementById('fehler').hidden, f);
+    pruefe(await seite.isHidden('#fehler') && await seite.locator('#leinwand .djs-shape').count() > 10, `${f}: aus der Prozessbeschreibung entsteht kein Diagramm`);
+    const ueberblick = await seite.locator('#detail').innerText();
+    pruefe(/PROZESS/i.test(ueberblick) && /Pools/.test(ueberblick), `${f}: Ueberblick ueber den Prozess fehlt in der Sidebar`);
+    await seite.screenshot({ path: join(ausgabe, `${art}-${f.replace('.md', '')}.png`) });
+  }
+  // Aufgabe im erzeugten Modell: Beschreibung aus dem JSON steht in der Sidebar
+  await seite.locator('#leinwand .djs-shape[data-element-id^="S_"]').filter({ has: seite.locator('rect[rx="10"]') }).first().click();
+  const erzeugt = await seite.locator('#detail').innerText();
+  pruefe(/AUFGABE/i.test(erzeugt) && /LANE/i.test(erzeugt) && !erzeugt.includes('keine Beschreibung hinterlegt'), 'Beschreibung aus dem Prozess-JSON fehlt in der Sidebar');
+
+  // Export: Datei wird geladen, ist BPMN und laesst sich wieder oeffnen
+  const [herunter] = await Promise.all([seite.waitForEvent('download'), seite.click('#export')]);
+  const exportPfad = join(ausgabe, 'export.bpmn');
+  await herunter.saveAs(exportPfad);
+  pruefe(herunter.suggestedFilename().endsWith('.bpmn'), `Exportdatei heisst ${herunter.suggestedFilename()}`);
+  pruefe(readFileSync(exportPfad, 'utf8').includes('<bpmn:definitions') && readFileSync(exportPfad, 'utf8').includes('bpmndi:BPMNShape'), 'Export ist kein BPMN mit Diagrammdaten');
+  await seite.setInputFiles('#datei', exportPfad);
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('export.bpmn'));
+  pruefe(await seite.locator('#leinwand .djs-shape').count() > 10, 'Exportierte Datei laesst sich nicht wieder oeffnen');
+
+  // Hinweise: Modell entsteht, Hinweisleiste erscheint und laesst sich ausblenden
+  const roh = JSON.parse(/```json\n([\s\S]*?)```\s*$/.exec(readFileSync(join(hier, '../prompts/ausgabeformat.md'), 'utf8').split('### Regeln')[0])[1]);
+  const schreibe = (name, objekt) => { const pfad = join(ausgabe, name); writeFileSync(pfad, typeof objekt === 'string' ? objekt : JSON.stringify(objekt)); return pfad; };
+  const mitHinweis = structuredClone(roh); mitHinweis.schritte[1].beschreibung = '';
+  await seite.setInputFiles('#datei', schreibe('hinweis.json', mitHinweis));
+  await seite.waitForSelector('#hinweise:not([hidden])');
+  pruefe((await seite.innerText('#hinweise')).includes('1 Hinweise'), 'Hinweisleiste zeigt die Anzahl nicht');
+  await seite.click('#hinweise summary');
+  pruefe((await seite.innerText('#hinweise')).includes('k_antrag'), 'Hinweis nennt den betroffenen Schritt nicht');
+  await seite.click('#hinweise button');
+  pruefe(await seite.isHidden('#hinweise'), 'Hinweisleiste laesst sich nicht ausblenden');
+
+  // Fehler in der Prozessbeschreibung: kein Modell, Liste der Fehler, Export gesperrt
+  const kaputt = structuredClone(roh); kaputt.schritte[0].weiter = ['nirgends']; kaputt.nachrichten[0].nach = 'k_ende';
+  await seite.setInputFiles('#datei', schreibe('fehler.json', kaputt));
+  await seite.waitForSelector('#fehler:not([hidden])');
+  const fehlerText = await seite.innerText('#fehler');
+  pruefe(fehlerText.includes('fehler.json') && await seite.locator('#fehler-liste li').count() >= 2, 'Fehlerliste der Prozessbeschreibung fehlt');
+  pruefe(fehlerText.includes('nirgends'), 'Fehler nennt den unbekannten Folgeschritt nicht');
+  pruefe(await seite.isDisabled('#export'), 'Export ist nach einem Fehler nicht gesperrt');
+  pruefe(await seite.isHidden('#hinweise'), 'Hinweisleiste eines frueheren Modells bleibt stehen');
+  await seite.setInputFiles('#datei', schreibe('ohne-json.md', '# Notiz\n\nSchritt 1: Antrag pruefen'));
+  await seite.waitForFunction(() => document.getElementById('fehler').innerText.includes('ohne-json.md'));
+  pruefe((await seite.innerText('#fehler')).includes('JSON-Block'), 'Markdown ohne JSON-Block wird nicht verstaendlich abgelehnt');
+  await seite.screenshot({ path: join(ausgabe, `${art}-prozessfehler.png`) });
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
 
   // Schmale Ansicht
   await seite.setViewportSize({ width: 390, height: 800 });
