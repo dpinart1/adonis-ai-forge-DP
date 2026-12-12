@@ -8,7 +8,7 @@ Stand: Version 0.2.0, Slices S1 (Viewer) und S2 (Import und Export). Der Assiste
 
 1. Ein Sprachmodell analysiert den Prozess und gibt Markdown mit einem eingebetteten Prozess-JSON aus. Das Format steht in [prompts/ausgabeformat.md](prompts/ausgabeformat.md); der Copilot-Agent `BPMN_Werkbank` (`../.github/agents/`) hält sich daran. Für jedes andere Modell genügt es, diese Datei an den eigenen Analyse-Prompt anzuhängen.
 2. Die App liest die Datei, prüft sie und berechnet daraus das BPMN samt Layout. Das Sprachmodell schreibt nie XML.
-3. **BPMN exportieren** speichert das Modell als `.bpmn` (Standard BPMN 2.0).
+3. **BPMN exportieren** speichert das Modell als `.bpmn`: Standard BPMN 2.0 ohne Herstellererweiterungen, gegen das Schema der OMG geprüft. Damit ist die Datei für Werkzeuge mit BPMN-2.0-Import gedacht, etwa ARIS; der Import in ARIS selbst ist bisher nicht erprobt.
 
 Beispiele für Schritt 1 liegen in `tests/faelle/`.
 
@@ -39,7 +39,7 @@ Gespeichert werden nur die Einstellungen (im Browser). Geladene Modelle bleiben 
 npm install
 npm run dev        # Entwicklungsserver mit Neuladen
 npm test           # Prüfung und Generator
-npm run check      # Typen, Sprachdateien, Farbwerte, Tests, Bau, Abnahme im Browser
+npm run check      # Typen, Sprachdateien, Farbwerte, Tests, BPMN-Schema, Bau, Abnahme im Browser
 ```
 
 Die Abnahme im Browser (`tests/e2e.mjs`) braucht Playwright und lädt alle Beispielmodelle aus `../Create_BPMN/`. Ohne Playwright meldet `check` sie ausdrücklich als ausgelassen.

@@ -1,6 +1,6 @@
 // Pruefung und Generator. Die Faelle in tests/faelle/ sind unveraenderte Ergebnisse von Sprachmodellen,
 // die nur den Agenten-Prompt und prompts/ausgabeformat.md kannten.
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, test } from 'vitest';
 import { erzeuge } from '../src/generator';
@@ -107,6 +107,9 @@ describe('Generator', () => {
     expect(p).not.toBeNull();
     const xml = erzeuge(p);
     expect(erzeuge(hole())).toBe(xml); // deterministisch
+    // Ablage fuer die Schemapruefung in scripts/check.sh (BPMN-2.0-XSD der OMG)
+    mkdirSync('tests/ausgabe/erzeugt', { recursive: true });
+    writeFileSync(`tests/ausgabe/erzeugt/${_name.replace(/[^A-Za-z0-9]+/g, '_')}.bpmn`, xml);
 
     const { rootElement, warnings } = await new BpmnModdle().fromXML(xml);
     expect(warnings).toEqual([]);
