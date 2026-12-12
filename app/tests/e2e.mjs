@@ -212,6 +212,84 @@ try {
   await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
   await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
 
+  // ---------- Bestehendes BPMN bearbeiten (ohne Sprachmodell) ----------
+  await seite.setInputFiles('#datei', join(beispiele, 'ADONIS_KO_Wohnsitz_anmelden.bpmn'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('ADONIS_KO_Wohnsitz'));
+  pruefe(await seite.isDisabled('#export-json') === false, 'Bestandsmodell wird nicht in das Prozess-JSON uebernommen');
+  pruefe(await seite.isDisabled('#rueckgaengig'), 'Rueckgaengig ist ohne Aenderung aktiv');
+  const aufgaben = () => seite.locator('#leinwand .djs-shape').filter({ has: seite.locator('rect[rx="10"]') });
+  const anzahlVorher = await aufgaben().count();
+  await aufgaben().first().click();
+  pruefe(await seite.isVisible('#b-name') && (await seite.innerText('#detail')).includes('neu berechnet'), 'Bearbeitungsformular oder Layout-Hinweis fehlt beim Bestandsmodell');
+  const alterName = await seite.inputValue('#b-name');
+  pruefe(alterName.length > 3, 'Formular zeigt den Namen des Schritts nicht');
+  await seite.fill('#b-name', 'Abnahmeschritt gegenlesen');
+  await seite.fill('#b-beschreibung', 'Korrigierte Beschreibung aus der Abnahme.');
+  await seite.fill('#b-merkmale', 'System: Meldeportal');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForFunction(() => document.querySelector('#leinwand')?.textContent.includes('Abnahmeschritt'));
+  let nachher = await seite.innerText('#detail');
+  pruefe(nachher.includes('Korrigierte Beschreibung aus der Abnahme.') && nachher.includes('System: Meldeportal'), 'Geaenderte Beschreibung oder Merkmale fehlen nach dem Uebernehmen');
+  pruefe(await seite.inputValue('#b-name') === 'Abnahmeschritt gegenlesen' && await seite.locator('#leinwand .gewaehlt').count() === 1, 'Geaenderter Schritt bleibt nicht ausgewaehlt');
+  pruefe(await aufgaben().count() === anzahlVorher, 'Aendern veraendert die Zahl der Aufgaben');
+  pruefe(!(await seite.innerText('#detail')).includes('neu berechnet'), 'Layout-Hinweis bleibt nach der Neuberechnung stehen');
+
+  // Schritt einfuegen: neuer Schritt ist ausgewaehlt und laesst sich gleich benennen
+  await seite.click('#b-einfuegen');
+  await seite.waitForFunction((n) => document.querySelectorAll('#leinwand .djs-shape rect[rx="10"]').length === n + 1, anzahlVorher);
+  pruefe(await seite.inputValue('#b-name') === 'Neuer Schritt', 'Eingefuegter Schritt ist nicht ausgewaehlt');
+  pruefe((await seite.innerText('#detail')).includes('Abnahmeschritt gegenlesen'), 'Eingefuegter Schritt haengt nicht hinter dem bearbeiteten Schritt');
+
+  // Ungueltige Aenderung: Fehler am Formular, Modell bleibt
+  await seite.selectOption('#b-typ', 'ende');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForSelector('#b-fehler');
+  pruefe((await seite.innerText('#b-fehler')).includes('Endereignis'), 'Ungueltige Aenderung wird nicht begruendet abgelehnt');
+  pruefe(await aufgaben().count() === anzahlVorher + 1, 'Ungueltige Aenderung hat das Modell veraendert');
+
+  // Loeschen mit Rueckfrage, dann zweimal rueckgaengig bis zum Stand nach der ersten Aenderung
+  await seite.selectOption('#b-typ', 'aufgabe');
+  seite.once('dialog', (d) => d.accept());
+  await seite.click('#b-loeschen');
+  await seite.waitForFunction((n) => document.querySelectorAll('#leinwand .djs-shape rect[rx="10"]').length === n, anzahlVorher);
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction((n) => document.querySelectorAll('#leinwand .djs-shape rect[rx="10"]').length === n + 1, anzahlVorher);
+  await seite.click('#rueckgaengig'); await seite.waitForTimeout(300);
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction((alt) => { const text = document.querySelector('#leinwand')?.textContent.replace(/\s+/g, '') ?? ''; return text.includes(alt.replace(/\s+/g, '')) && !text.includes('Abnahmeschritt'); }, alterName);
+  pruefe(await seite.isDisabled('#rueckgaengig'), 'Rueckgaengig bleibt nach dem letzten Schritt aktiv');
+
+  // Pool umbenennen und Prozess-JSON exportieren
+  // Ein Pool ist nur an seiner Beschriftungsleiste am linken Rand anklickbar
+  const poolRand = await seite.locator('#leinwand .djs-shape[data-element-id^="P_"] .djs-visual > rect').first().boundingBox();
+  await seite.mouse.click(poolRand.x + 4, poolRand.y + poolRand.height / 2);
+  await seite.waitForSelector('#b-name');
+  pruefe(/POOL/i.test(await seite.locator('#detail .typ').innerText()), 'Klick auf die Pool-Leiste waehlt den Pool nicht');
+  await seite.fill('#b-name', 'Bürgerin oder Bürger');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForFunction(() => document.querySelector('#leinwand')?.textContent.includes('Bürgerin oder Bürger'));
+  const [jsonDatei] = await Promise.all([seite.waitForEvent('download'), seite.click('#export-json')]);
+  const jsonPfad = join(ausgabe, 'export.json');
+  await jsonDatei.saveAs(jsonPfad);
+  const exportiert = JSON.parse(readFileSync(jsonPfad, 'utf8'));
+  pruefe(exportiert.format === 'prozess-json/1' && exportiert.pools.some((x) => x.name === 'Bürgerin oder Bürger'), 'Exportiertes Prozess-JSON enthaelt die Aenderung nicht');
+  await seite.setInputFiles('#datei', jsonPfad);
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('export.json'));
+  pruefe(await seite.isHidden('#fehler') && await aufgaben().count() === anzahlVorher, 'Exportiertes Prozess-JSON laesst sich nicht wieder einlesen');
+  await aufgaben().first().click();
+  await seite.screenshot({ path: join(ausgabe, `${art}-bearbeiten.png`) });
+
+  // Modell, das nicht in das Prozess-JSON passt: Ansicht ja, Bearbeiten nein, mit Begruendung
+  await seite.setInputFiles('#datei', schreibe('nur-ansicht.bpmn', '<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="d" targetNamespace="x"><process id="p"><task id="t1" name="Allein"/></process><bpmndi:BPMNDiagram id="dg"><bpmndi:BPMNPlane id="pl" bpmnElement="p"><bpmndi:BPMNShape id="t1_di" bpmnElement="t1"><dc:Bounds x="100" y="100" width="100" height="80"/></bpmndi:BPMNShape></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('nur-ansicht'));
+  pruefe(await seite.locator('#leinwand .djs-shape').count() === 1 && await seite.isDisabled('#export-json'), 'Nicht uebernehmbares Modell: Ansicht fehlt oder Bearbeiten ist frei');
+  await seite.click('#hinweise summary');
+  pruefe((await seite.innerText('#hinweise')).includes('nur anzeigen'), 'Grund fuer die reine Ansicht fehlt');
+  await seite.locator('#leinwand .djs-shape').first().click();
+  pruefe(await seite.locator('#b-name').count() === 0, 'Bearbeitungsformular erscheint bei reiner Ansicht');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
+
   // Schmale Ansicht
   await seite.setViewportSize({ width: 390, height: 800 });
   pruefe(await seite.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Schmale Ansicht laeuft waagerecht ueber');

@@ -25,7 +25,8 @@
     "export": "Export BPMN",
     "fehler_prozess": "The process description “{name}” contains {anzahl} errors. No model was generated.",
     "hinweise": "{anzahl} notes on the process description",
-    "hinweise_zu": "Hide"
+    "hinweise_zu": "Hide",
+    "export_json": "Export process JSON"
   },
   "detail": {
     "leer_titel": "Select an element",
@@ -132,6 +133,32 @@
     "aufgabe_verzweigt": "Task “{schritt}” has several next steps. A decision or parallel gateway is usual here.",
     "entscheidung_ein_weg": "Decision “{schritt}” neither splits nor merges.",
     "bedingung_fehlt": "Decision “{schritt}”: at least one path has no condition.",
-    "lane_leer": "Lane “{lane}” contains no step."
+    "lane_leer": "Lane “{lane}” contains no step.",
+    "bpmn_nur_ansicht": "This model can only be displayed. It does not fit the process JSON needed for editing and analysis; the reasons are listed below.",
+    "bpmn_vereinfacht": "{anzahl} elements of the model are unknown to the process JSON (for example data objects, annotations, sub-process contents). They stay visible in the picture but are lost with the first change."
+  },
+  "bearbeiten": {
+    "titel": "Edit",
+    "uebernehmen": "Apply",
+    "rueckgaengig": "Undo",
+    "name": "Name",
+    "prozessname": "Process name",
+    "typ": "Type",
+    "merkmale": "Attributes",
+    "merkmale_beispiel": "System: line-of-business application",
+    "bedingung": "Condition for “{ziel}”",
+    "einfuegen": "Insert step after",
+    "loeschen": "Delete step",
+    "neuer_schritt": "New step",
+    "loeschen_frage": "Delete step “{name}”? Predecessor and successor will be connected.",
+    "einfuegen_nicht": "Only possible if the step has exactly one next step.",
+    "loeschen_nicht": "Only possible for steps with a predecessor and exactly one next step.",
+    "hinweis_layout": "The picture shows the layout of the loaded file. It is recalculated with the first change.",
+    "typ_start": "Start event",
+    "typ_aufgabe": "Task",
+    "typ_entscheidung": "Decision",
+    "typ_parallel": "Parallel gateway",
+    "typ_zwischenereignis": "Intermediate event",
+    "typ_ende": "End event"
   }
 }

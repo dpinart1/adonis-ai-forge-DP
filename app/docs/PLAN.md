@@ -4,7 +4,7 @@ Arbeitsweg nach DevCraft, bewusst verkürzt: ein Plan, eine Prüfung (`scripts/c
 
 ## Ziel
 
-Eine schlanke lokale App, die eine Prozessbeschreibung einliest, daraus ein BPMN-2.0-Modell erzeugt und es mit Zoom und Detail-Seitenleiste anzeigt.
+Eine schlanke lokale App mit vier Aufgaben: Prozesse schneller beschreiben, Beschreibungen in ein BPMN-2.0-Modell überführen, Modelle anpassen und bestehende Prozesse (etwa aus ARIS exportiert) analysieren und mit dem Nutzer verbessern.
 
 - **Enterprise:** Die Beschreibung entsteht vorher mit Copilot und liegt als Datei vor. Die App arbeitet ohne Sprachmodell und ohne Verbindung nach außen.
 - **DP Home:** Die App führt Analyse, Gespräch und Iteration selbst, mit lokalem Modell oder OpenRouter.
@@ -33,8 +33,8 @@ Aus EviDoc übernommen: Start per Doppelklick, Betrieb ohne und mit Modell, Open
 |---|---|---|---|
 | S1 Viewer | Gerüst mit Design, `.bpmn` laden, Zoom, Detail-Seitenleiste, Glossar, Einstellungen | alle Modelle aus `Create_BPMN/` werden dargestellt; `check.sh` grün gegen beide Server | erledigt |
 | S2 Import und Export | Prozess-JSON als Format, Agent `BPMN_Werkbank`, Import `.md`/`.json`/`.txt`, Prüfung mit Fehlern und Hinweisen, Generator mit Layout, Export `.bpmn` | zwei unveränderte Modell-Ergebnisse und das Formatbeispiel ergeben gültiges, überlappungsfreies BPMN; `check.sh` grün | erledigt |
-| S3 Bearbeiten und Modus | Schritt in der Seitenleiste ändern (Name, Beschreibung, Lane, Typ, Merkmale), Schritt einfügen und löschen; Diagramm wird neu berechnet. Modus Enterprise/Home über Startkonfiguration, im Kopf angezeigt | Korrektur ohne Sprachmodell möglich; im Enterprise-Modus existiert kein Weg nach außen | offen |
-| S4 Assistent (nur Home) | Modellanbindung über den Node-Server (Ollama, LM Studio, OpenRouter), Interview, Änderung per Chat-Anweisung | gleiches Prozess-JSON ergibt in beiden Setups dieselbe `.bpmn` | offen |
+| S3 Bestand und Bearbeiten | Bestehendes BPMN in das Prozess-JSON zurücklesen; Schritt, Pool, Lane und Prozess in der Seitenleiste ändern, Schritt einfügen und löschen, Rückgängig; Export des Prozess-JSON | alle Modelle aus `Create_BPMN/` werden übernommen; Erzeugen und Zurücklesen ergibt denselben Prozess; `check.sh` grün | erledigt |
+| S4 Modus und Assistent (nur Home) | Modus Enterprise/Home über Startkonfiguration, im Kopf angezeigt; Modellanbindung über den Node-Server (Ollama, LM Studio, OpenRouter), Interview, Änderung per Chat-Anweisung | gleiches Prozess-JSON ergibt in beiden Setups dieselbe `.bpmn` | offen |
 | S5 Analyse (nur Home) | Bewertung nach Dimensionen, Rückfragen und Lösungen mit dem Nutzer, Soll-Prozess als zweites Diagramm, Report | siehe Abschnitt Analyse | offen |
 | S6 Auslieferung | fertiges Paket mit `dist/`, Kurzanleitung | Start auf einem Rechner ohne Node.js über Python | offen |
 
@@ -59,5 +59,7 @@ Aus EviDoc übernommen: Start per Doppelklick, Betrieb ohne und mit Modell, Open
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.
 - Layout: Linien können durch fremde Elemente laufen (siehe README, Grenzen des Layouts).
 - Kein Steckbrief-Export: Die Markdown-Ausgabe des Modells ist bereits die lesbare Beschreibung.
-- ARIS: Die erzeugten Dateien bestehen das BPMN-2.0-Schema der OMG. Ein Import in ARIS selbst ist nicht erprobt; ARIS-Version und Importfilter können das Ergebnis beeinflussen.
+- ARIS als Quelle: Das Zurücklesen ist mit den Modellen dieses Repos und mit erzeugten Dateien geprüft, nicht mit einem echten ARIS-Export.
+- Analyse im Enterprise-Setup: Die App selbst nutzt dort kein Sprachmodell. Offen ist, ob die Analyse dort über einen Copilot-Agenten laufen soll, dessen Ergebnis die App einliest (wie bei der Beschreibung).
+- ARIS als Ziel: Die erzeugten Dateien bestehen das BPMN-2.0-Schema der OMG. Ein Import in ARIS selbst ist nicht erprobt; ARIS-Version und Importfilter können das Ergebnis beeinflussen.
 - `start.bat` ist nicht auf Windows erprobt.

@@ -2,7 +2,7 @@
 
 Lokale App, die aus einer Prozessbeschreibung ein BPMN-2.0-Modell berechnet und anzeigt: Zoom, Verschieben und eine Seitenleiste, die das angeklickte Element beschreibt. Sie läuft nur auf dem eigenen Rechner und baut keine Verbindung nach außen auf.
 
-Stand: Version 0.2.0, Slices S1 (Viewer) und S2 (Import und Export). Der Assistent mit Sprachmodell folgt, siehe [docs/PLAN.md](docs/PLAN.md).
+Stand: Version 0.3.0, Slices S1 (Viewer), S2 (Import und Export) und S3 (Bestand einlesen und bearbeiten). Assistent und Analyse mit Sprachmodell folgen, siehe [docs/PLAN.md](docs/PLAN.md).
 
 ## Ablauf
 
@@ -11,6 +11,18 @@ Stand: Version 0.2.0, Slices S1 (Viewer) und S2 (Import und Export). Der Assiste
 3. **BPMN exportieren** speichert das Modell als `.bpmn`: Standard BPMN 2.0 ohne Herstellererweiterungen, gegen das Schema der OMG geprüft. Damit ist die Datei für Werkzeuge mit BPMN-2.0-Import gedacht, etwa ARIS; der Import in ARIS selbst ist bisher nicht erprobt.
 
 Beispiele für Schritt 1 liegen in `tests/faelle/`.
+
+## Bestehende Modelle
+
+Eine vorhandene BPMN-Datei, etwa ein Export aus ARIS, wird beim Öffnen in das Prozess-JSON zurückgelesen. Damit lässt sie sich bearbeiten, als Prozess-JSON exportieren und später analysieren.
+
+- Das Bild zeigt zunächst das Layout der Datei. Mit der ersten Änderung berechnet die App das Diagramm neu.
+- Was das Prozess-JSON nicht kennt (Datenobjekte, Anmerkungen, Inhalte von Teilprozessen), bleibt im Bild sichtbar und geht mit der ersten Änderung verloren. Die App nennt die Anzahl.
+- Passt ein Modell gar nicht (zum Beispiel ein Ablauf ohne Start- oder Endereignis), bleibt es bei der Ansicht; die Gründe stehen über dem Diagramm.
+
+## Bearbeiten
+
+Ohne Sprachmodell, in der Seitenleiste: Element anklicken, dann Name, Typ, Lane, Beschreibung, Merkmale und Bedingungen ändern, einen Schritt dahinter einfügen oder den Schritt löschen. Ohne Auswahl lassen sich Prozessname und Zusammenfassung ändern, bei gewähltem Pool oder gewählter Lane deren Name. Jede Änderung läuft durch dieselbe Prüfung wie der Import; eine ungültige wird mit Begründung abgelehnt. **Rückgängig** nimmt Änderungen schrittweise zurück.
 
 ## Starten
 
@@ -47,6 +59,8 @@ Die Abnahme im Browser (`tests/e2e.mjs`) braucht Playwright und lädt alle Beisp
 | Ort | Inhalt |
 |---|---|
 | `src/prozess.ts` | Prozess-JSON einlesen und prüfen |
+| `src/bpmn.ts` | bestehendes BPMN in das Prozess-JSON zurücklesen |
+| `src/bearbeiten.ts` | Änderungen am Prozess-JSON |
 | `src/generator.ts` | BPMN und Layout aus dem Prozess-JSON berechnen |
 | `prompts/ausgabeformat.md` | verbindliches Ausgabeformat für Sprachmodelle |
 | `src/modell.ts` | Anzeige mit `bpmn-js`, Auswahl, Beschreibung eines Elements |

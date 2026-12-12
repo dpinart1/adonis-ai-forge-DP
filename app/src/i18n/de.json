@@ -25,7 +25,8 @@
     "export": "BPMN exportieren",
     "fehler_prozess": "Die Prozessbeschreibung „{name}“ enthält {anzahl} Fehler. Es wurde kein Modell erzeugt.",
     "hinweise": "{anzahl} Hinweise zur Prozessbeschreibung",
-    "hinweise_zu": "Ausblenden"
+    "hinweise_zu": "Ausblenden",
+    "export_json": "Prozess-JSON exportieren"
   },
   "detail": {
     "leer_titel": "Element auswählen",
@@ -132,6 +133,32 @@
     "aufgabe_verzweigt": "Aufgabe „{schritt}“ hat mehrere Folgeschritte. Üblich ist dafür eine Entscheidung oder ein paralleles Gateway.",
     "entscheidung_ein_weg": "Entscheidung „{schritt}“ verzweigt nicht und führt nichts zusammen.",
     "bedingung_fehlt": "Entscheidung „{schritt}“: Mindestens ein Weg hat keine Bedingung.",
-    "lane_leer": "Lane „{lane}“ enthält keinen Schritt."
+    "lane_leer": "Lane „{lane}“ enthält keinen Schritt.",
+    "bpmn_nur_ansicht": "Dieses Modell lässt sich nur anzeigen. Für Bearbeiten und Analyse passt es nicht in das Prozess-JSON; die Gründe stehen darunter.",
+    "bpmn_vereinfacht": "{anzahl} Elemente des Modells kennt das Prozess-JSON nicht (zum Beispiel Datenobjekte, Anmerkungen, Inhalte von Teilprozessen). Sie bleiben im Bild sichtbar, gehen aber bei der ersten Änderung verloren."
+  },
+  "bearbeiten": {
+    "titel": "Bearbeiten",
+    "uebernehmen": "Übernehmen",
+    "rueckgaengig": "Rückgängig",
+    "name": "Name",
+    "prozessname": "Prozessname",
+    "typ": "Typ",
+    "merkmale": "Merkmale",
+    "merkmale_beispiel": "System: Fachverfahren",
+    "bedingung": "Bedingung für „{ziel}“",
+    "einfuegen": "Schritt danach einfügen",
+    "loeschen": "Schritt löschen",
+    "neuer_schritt": "Neuer Schritt",
+    "loeschen_frage": "Schritt „{name}“ löschen? Vorgänger und Nachfolger werden verbunden.",
+    "einfuegen_nicht": "Nur möglich, wenn der Schritt genau einen Folgeschritt hat.",
+    "loeschen_nicht": "Nur möglich für Schritte mit Vorgänger und genau einem Folgeschritt.",
+    "hinweis_layout": "Das Bild zeigt das Layout der geladenen Datei. Mit der ersten Änderung wird es neu berechnet.",
+    "typ_start": "Startereignis",
+    "typ_aufgabe": "Aufgabe",
+    "typ_entscheidung": "Entscheidung",
+    "typ_parallel": "Paralleles Gateway",
+    "typ_zwischenereignis": "Zwischenereignis",
+    "typ_ende": "Endereignis"
   }
 }
