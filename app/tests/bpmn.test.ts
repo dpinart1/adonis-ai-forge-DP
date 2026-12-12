@@ -8,7 +8,7 @@ import { leseText, pruefe, type Prozess } from '../src/prozess';
 
 const ausDatei = (pfad: string): Prozess => pruefe((leseText(readFileSync(pfad, 'utf8')) as { roh: unknown }).roh).prozess!;
 const beispiel = () => ausDatei('prompts/ausgabeformat.md');
-const faelle = ['prompts/ausgabeformat.md', ...readdirSync('tests/faelle').filter((f) => f.endsWith('.md')).map((f) => `tests/faelle/${f}`)];
+const faelle = ['prompts/ausgabeformat.md', ...readdirSync('tests/faelle').filter((f) => f.endsWith('.md') && !f.endsWith('_analyse.md')).map((f) => `tests/faelle/${f}`)];
 // Vergleichbare Gestalt ohne IDs: Namen, Typen, Lanes, Wege, Nachrichten
 const gestalt = (p: Prozess) => {
   const name = new Map(p.schritte.map((s) => [s.id, `${s.typ}:${s.name}`]));

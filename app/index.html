@@ -10,6 +10,7 @@
   <nav class="seitenleiste" aria-label="Hauptmenü" data-i18n-aria="menue.titel">
     <div class="marke"><span class="marke-zeichen" aria-hidden="true"></span><span data-i18n="app.titel"></span></div>
     <button class="menue-punkt" data-seite="modell" data-i18n="menue.modell"></button>
+    <button class="menue-punkt" data-seite="analyse" data-i18n="menue.analyse"></button>
     <button class="menue-punkt" data-seite="glossar" data-i18n="menue.glossar"></button>
     <button class="menue-punkt" data-seite="einstellungen" data-i18n="menue.einstellungen"></button>
     <div class="seitenleiste-fuss"><span data-i18n="app.lokal"></span></div>
@@ -32,6 +33,8 @@
           <button id="export" class="knopf" data-i18n="modell.export" disabled></button>
           <button id="export-json" class="knopf" data-i18n="modell.export_json" disabled></button>
           <button id="rueckgaengig" class="knopf" data-i18n="bearbeiten.rueckgaengig" disabled></button>
+          <div class="schalter" role="group" id="sicht" data-i18n-aria="analyse.sicht" hidden></div>
+          <span id="legende" class="legende gedaempft" hidden></span>
           <span class="fuell"></span>
           <button id="zoom-raus" class="knopf" data-i18n-aria="modell.zoom_raus" data-i18n-title="modell.zoom_raus">−</button>
           <span id="zoom-wert" class="zoom-wert gedaempft"></span>
@@ -54,6 +57,14 @@
           </div>
           <aside class="kachel detail" id="detail" aria-live="polite"></aside>
         </div>
+      </section>
+
+      <section id="seite-analyse" class="seite" hidden>
+        <div class="werkzeug">
+          <button id="analyse-oeffnen" class="knopf knopf-haupt" data-i18n="analyse.oeffnen"></button>
+          <button id="report" class="knopf" data-i18n="analyse.report" disabled></button>
+        </div>
+        <div id="analyse-inhalt" class="analyse"></div>
       </section>
 
       <section id="seite-glossar" class="seite" hidden>

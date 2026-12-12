@@ -1,0 +1,68 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.9/schema.json",
+  "version": "v1.9",
+  "name": "Prozessanalyst",
+  "description": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie und erarbeitet Verbesserungen. Ergebnis sind Dateien für die BPMN-Werkbank, die daraus Diagramm, Soll-Prozess und Report erzeugt.",
+  "instructions": "__ANWEISUNGEN__",
+  "capabilities": [
+    {
+      "name": "OneDriveAndSharePoint",
+      "items_by_url": [
+        {
+          "url": "__ORDNER_URL__"
+        }
+      ]
+    },
+    {
+      "name": "CodeInterpreter"
+    }
+  ],
+  "agent_skills": [
+    {
+      "folder": "./skills/prozess-aufnehmen"
+    },
+    {
+      "folder": "./skills/unterlagen-auswerten"
+    },
+    {
+      "folder": "./skills/prozess-analysieren"
+    },
+    {
+      "folder": "./skills/ergebnis-ausgeben"
+    }
+  ],
+  "conversation_starters": [
+    {
+      "title": "Prozess erzählen",
+      "text": "Ich möchte einen Prozess aufnehmen. Führe mich Schritt für Schritt durch."
+    },
+    {
+      "title": "Unterlagen auswerten",
+      "text": "Ich lade Unterlagen zu einem Prozess hoch. Werte sie aus und frage nach, was fehlt."
+    },
+    {
+      "title": "Ordner auswerten",
+      "text": "Im freigegebenen Ordner liegen Unterlagen zu einem Prozess. Werte sie aus und frage nach, was fehlt.",
+      "depends_on": [
+        {
+          "name": "capabilities",
+          "id": "OneDriveAndSharePoint"
+        }
+      ]
+    },
+    {
+      "title": "Prozess analysieren",
+      "text": "Hier ist ein Prozess aus der BPMN-Werkbank. Analysiere ihn und zeige mir die Schwachstellen."
+    },
+    {
+      "title": "Ergebnis korrigieren",
+      "text": "In der letzten Prozessbeschreibung stimmt etwas nicht. Ich sage dir, was geändert werden soll."
+    }
+  ],
+  "behavior_overrides": {
+    "default_response_mode": "Think deeper"
+  },
+  "disclaimer": {
+    "text": "Bewertungen und Vorschläge stammen von einem Sprachmodell und beruhen auf deinen Angaben. Prüfe das Ergebnis fachlich, bevor du es verwendest."
+  }
+}

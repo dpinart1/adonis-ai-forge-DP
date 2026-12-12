@@ -54,3 +54,8 @@ export const schriftStufen = Object.keys(tokens.schrift.skalierung).filter((k) =
 export function akzentFarbe(name: string, e: Einstellungen): string {
   return (tokens.akzent as unknown as Record<string, Karte>)[name][aufgeloestesTheme(e)];
 }
+
+/** Farben und Schrift fuer den Report: immer das helle Theme, damit der Ausdruck lesbar bleibt. */
+export function druckStil(): Karte {
+  return { ...ohneKommentar(tokens.farbe.hell), schrift: tokens.schrift.familie.text };
+}

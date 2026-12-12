@@ -24,6 +24,18 @@ Eine vorhandene BPMN-Datei, etwa ein Export aus ARIS, wird beim Öffnen in das P
 
 Ohne Sprachmodell, in der Seitenleiste: Element anklicken, dann Name, Typ, Lane, Beschreibung, Merkmale und Bedingungen ändern, einen Schritt dahinter einfügen oder den Schritt löschen. Ohne Auswahl lassen sich Prozessname und Zusammenfassung ändern, bei gewähltem Pool oder gewählter Lane deren Name. Jede Änderung läuft durch dieselbe Prüfung wie der Import; eine ungültige wird mit Begründung abgelehnt. **Rückgängig** nimmt Änderungen schrittweise zurück.
 
+## Analysieren
+
+Die Seite „Analyse“ zeigt zu jedem geladenen Prozess sofort Kennzahlen, die aus dem Ablauf gezählt sind (Aufgaben, Übergaben zwischen Rollen, Nachrichten, Entscheidungen, Schleifen, genannte IT-Systeme). Dafür braucht es kein Sprachmodell. Zeiten, Mengen und Kosten stehen nicht im Modell und werden nicht geschätzt.
+
+Die Bewertung selbst entsteht außerhalb der App, im Enterprise-Setup beim Agenten „Prozessanalyst“ (`../enterprise-agent/`):
+
+1. Prozess öffnen und als Prozess-JSON exportieren.
+2. Die Datei dem Agenten geben. Er bewertet, klärt Ursachen und Lösungen im Gespräch und liefert `<prozess>_analyse.md` nach `prompts/analyseformat.md`.
+3. Erst den Prozess, dann die Analyse in der App öffnen.
+
+Die App zeigt dann Fazit, Bewertung je Dimension, Befunde, Maßnahmen und offene Fragen. Schritte mit Befund sind im Diagramm rot umrandet; ein Klick auf einen Schritt im Befund springt dorthin. Enthält die Analyse einen Soll-Prozess, schaltet „Ist / Soll“ das Diagramm um: neue Schritte grün, geänderte gelb. In der Soll-Ansicht liefern die Export-Knöpfe den Soll-Prozess (`_soll.bpmn`, `_soll.json`); bearbeiten lässt er sich dort nicht. „Report speichern“ erzeugt eine eigenständige HTML-Datei mit allem und beiden Diagrammen, die sich drucken oder als PDF ablegen lässt.
+
 ## Starten
 
 | System | Start |
@@ -51,7 +63,8 @@ Gespeichert werden nur die Einstellungen (im Browser). Geladene Modelle bleiben 
 npm install
 npm run dev        # Entwicklungsserver mit Neuladen
 npm test           # Prüfung und Generator
-npm run check      # Typen, Sprachdateien, Farbwerte, Tests, BPMN-Schema, Bau, Abnahme im Browser
+npm run check      # Typen, Sprachdateien, Farbwerte, Tests, BPMN-Schema, Bau, Agentenpaket, Abnahme im Browser
+node scripts/agent-paket.mjs   # nur das Paket des Agenten bauen und pruefen
 ```
 
 Die Abnahme im Browser (`tests/e2e.mjs`) braucht Playwright und lädt alle Beispielmodelle aus `../Create_BPMN/`. Ohne Playwright meldet `check` sie ausdrücklich als ausgelassen.

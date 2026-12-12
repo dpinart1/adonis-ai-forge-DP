@@ -161,7 +161,7 @@ try {
   // ---------- Prozessbeschreibung (Markdown mit Prozess-JSON) einlesen ----------
   pruefe(await seite.isDisabled('#export') === false, 'Export ist bei geladenem Modell gesperrt');
   const faelle2 = join(hier, 'faelle');
-  for (const f of readdirSync(faelle2).filter((x) => x.endsWith('.md')).sort()) {
+  for (const f of readdirSync(faelle2).filter((x) => x.endsWith('.md') && !x.endsWith('_analyse.md')).sort()) {
     await seite.setInputFiles('#datei', join(faelle2, f));
     await seite.waitForFunction((n) => document.getElementById('dateiname').textContent.startsWith(n) || !document.getElementById('fehler').hidden, f);
     pruefe(await seite.isHidden('#fehler') && await seite.locator('#leinwand .djs-shape').count() > 10, `${f}: aus der Prozessbeschreibung entsteht kein Diagramm`);
@@ -289,6 +289,70 @@ try {
   pruefe(await seite.locator('#b-name').count() === 0, 'Bearbeitungsformular erscheint bei reiner Ansicht');
   await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
   await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
+
+  // ---------- Analyse: Kennzahlen, Analyse dazuladen, Ist und Soll, Report ----------
+  const analyseDatei = join(faelle2, 'wohngeld_beantragen_analyse.md');
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  pruefe(await seite.locator('#kennzahlen .kennzahl').count() === 9, 'Kennzahlen aus dem Modell fehlen');
+  pruefe((await seite.innerText('#kennzahlen [data-kennzahl="aufgaben"] .wert')).trim() === '11', 'Kennzahl Aufgaben stimmt nicht');
+  pruefe(await seite.isDisabled('#report') && await seite.isHidden('#sicht'), 'Report oder Ist/Soll sind ohne Analyse frei');
+  await seite.setInputFiles('#datei', analyseDatei);
+  await seite.waitForSelector('#befundliste article');
+  pruefe(await seite.locator('#bewertung .bewertung-zeile').count() === 6, 'Bewertung nach sechs Dimensionen fehlt');
+  pruefe(await seite.locator('#befundliste article').count() === 7 && await seite.locator('#massnahmen article').count() === 3, 'Befunde oder Massnahmen unvollstaendig');
+  pruefe((await seite.innerText('#kennzahlen [data-kennzahl="aufgaben"] .wert')).includes('→'), 'Kennzahlen zeigen den Soll-Wert nicht');
+  pruefe(await seite.locator('#analyse-inhalt .hinweise').count() === 0, 'Durchgespielte Analyse erzeugt Hinweise');
+  pruefe((await seite.textContent('#dateiname')) === '' && await seite.isEnabled('#report'), 'Analyse ersetzt den geladenen Prozess oder Report bleibt gesperrt');
+  // Vom Befund zum Schritt im Ist-Diagramm
+  await seite.locator('#befundliste .verweis').first().click();
+  await seite.waitForSelector('#leinwand .djs-element.befund');
+  pruefe(await seite.isVisible('#seite-modell') && (await seite.innerText('#detail h2')) === 'Antrag einreichen', 'Sprung vom Befund zum Schritt fehlt');
+  pruefe(await seite.locator('#leinwand .djs-element.befund').count() >= 10, 'Schritte mit Befund sind nicht markiert');
+  pruefe(await seite.isVisible('#sicht') && await seite.isVisible('#legende'), 'Umschalter Ist/Soll oder Legende fehlt');
+  await seite.screenshot({ path: join(ausgabe, `${art}-analyse-ist.png`) });
+  // Soll: neue und geaenderte Schritte markiert, nur Ansicht, Export des Soll-Prozesses
+  await seite.click('#sicht button[data-wert="soll"]');
+  await seite.waitForSelector('#leinwand .djs-element.neu');
+  pruefe(await seite.locator('#leinwand .djs-element.befund').count() === 0 && await seite.locator('#leinwand .djs-element.geaendert').count() > 0, 'Soll-Diagramm traegt falsche Marken');
+  pruefe((await seite.innerText('#leinwand')).replace(/\s/g, '').includes('Vollständigkeit'), 'Neuer Schritt fehlt im Soll-Diagramm');
+  // Ein geaenderter Schritt existiert auch im Ist-Prozess: gerade dort darf kein Formular erscheinen.
+  await seite.locator('#leinwand .djs-element.geaendert').first().click();
+  await seite.waitForFunction(() => document.querySelector('#detail h2')?.textContent === 'Antrag und Unterlagen prüfen');
+  pruefe(await seite.locator('#b-name').count() === 0 && await seite.isDisabled('#rueckgaengig'), 'Soll-Prozess laesst sich bearbeiten');
+  const [sollDatei] = await Promise.all([seite.waitForEvent('download'), seite.click('#export')]);
+  const sollPfad = join(ausgabe, 'soll.bpmn');
+  await sollDatei.saveAs(sollPfad);
+  pruefe(sollDatei.suggestedFilename() === 'wohngeld_beantragen_soll.bpmn' && readFileSync(sollPfad, 'utf8').includes('Vollständigkeit'), 'Export in der Soll-Ansicht liefert nicht den Soll-Prozess');
+  await seite.screenshot({ path: join(ausgabe, `${art}-analyse-soll.png`) });
+  // Report: eigenstaendige Datei mit beiden Diagrammen
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  await seite.screenshot({ path: join(ausgabe, `${art}-analyse.png`), fullPage: true });
+  const [reportDatei] = await Promise.all([seite.waitForEvent('download'), seite.click('#report')]);
+  const reportPfad = join(ausgabe, 'report.html');
+  await reportDatei.saveAs(reportPfad);
+  const reportText = readFileSync(reportPfad, 'utf8');
+  pruefe((reportText.match(/<svg/g) ?? []).length === 2 && reportText.includes('Prozessanalyse: Wohngeld beantragen'), 'Report ohne Titel oder ohne beide Diagramme');
+  pruefe(/class="[^"]*\bbefund\b/.test(reportText) && /class="[^"]*\bneu\b/.test(reportText), 'Diagramme im Report tragen keine Marken');
+  pruefe(!/<script|\bsrc=|href="http/.test(reportText), 'Report laedt etwas nach oder enthaelt Skript');
+  const reportSeite = await kontext.newPage();
+  await reportSeite.goto(`file://${reportPfad}`);
+  pruefe(await reportSeite.locator('svg').count() === 2 && await reportSeite.evaluate(() => [...document.querySelectorAll('svg')].every((x) => x.getBoundingClientRect().width > 300)), 'Diagramme im Report werden nicht dargestellt');
+  await reportSeite.screenshot({ path: join(ausgabe, `${art}-report.png`), fullPage: true });
+  await reportSeite.close();
+  // Bearbeiten des Ist-Prozesses behaelt die Analyse; ein neuer Prozess verwirft sie
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('#sicht button[data-wert="ist"]');
+  await seite.waitForSelector('#leinwand .djs-element.befund');
+  await seite.locator('#leinwand .djs-element.befund').first().click();
+  pruefe(await seite.locator('#b-name').count() === 1, 'Ist-Prozess laesst sich nach der Analyse nicht mehr bearbeiten');
+  // Analyse ohne Prozess: verstaendliche Meldung statt Fehlerseite
+  await seite.reload();
+  await seite.setInputFiles('#datei', analyseDatei);
+  await seite.waitForSelector('#analyse-fehler');
+  pruefe((await seite.innerText('#analyse-fehler')).includes('zuerst den Prozess') && await seite.isHidden('#fehler'), 'Analyse ohne Prozess wird nicht erklaert');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
+  pruefe(await seite.isHidden('#sicht'), 'Neuer Prozess behaelt die alte Analyse');
 
   // Schmale Ansicht
   await seite.setViewportSize({ width: 390, height: 800 });

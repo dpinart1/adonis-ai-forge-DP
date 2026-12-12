@@ -105,6 +105,31 @@ textarea.eingabe { resize: vertical; font-family: inherit; line-height: var(--ze
 .djs-element.gewaehlt .djs-visual > :first-child { stroke: var(--farbe-akzent) !important; stroke-width: 3px !important; }
 .djs-connection.gewaehlt .djs-visual > path { stroke: var(--farbe-akzent) !important; stroke-width: 3px !important; }
 .djs-element.djs-hit, .djs-element .djs-hit { cursor: pointer; }
+/* Marken der Analyse: Schritt mit Befund (Ist), neuer und geaenderter Schritt (Soll) */
+.djs-element.befund .djs-visual > :first-child { stroke: var(--farbe-fehler) !important; stroke-width: 3px !important; }
+.djs-element.neu .djs-visual > :first-child { stroke: var(--farbe-erfolg) !important; stroke-width: 3px !important; }
+.djs-element.geaendert .djs-visual > :first-child { stroke: var(--farbe-warnung) !important; stroke-width: 3px !important; }
+.legende { font-size: var(--schrift-xs); display: inline-flex; align-items: center; gap: var(--abstand-1); }
+.legende .punkt { width: 0.8em; height: 0.8em; border-radius: var(--radius-rund); border: 3px solid currentColor; margin-left: var(--abstand-2); }
+.punkt.befund, .urteil.kritisch { color: var(--farbe-fehler); }
+.punkt.neu, .urteil.gut { color: var(--farbe-erfolg); }
+.punkt.geaendert, .urteil.mittel { color: var(--farbe-warnung); }
+
+.analyse { display: flex; flex-direction: column; gap: var(--abstand-3); max-width: 1100px; overflow: auto; }
+.analyse h2 { font-size: var(--schrift-lg); margin: var(--abstand-3) 0 0; }
+.analyse .kachel h2, .analyse .kachel h3 { margin-top: 0; font-size: var(--schrift-md); text-transform: none; letter-spacing: normal; color: var(--farbe-text); }
+.analyse p { margin: var(--abstand-1) 0; }
+.kennzahlen { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--abstand-3); }
+.kennzahl { display: flex; flex-direction: column; padding: var(--abstand-3) var(--abstand-4); }
+.kennzahl .wert { font-size: var(--schrift-xl); font-weight: var(--staerke-fett); }
+.kennzahl .soll { font-size: var(--schrift-sm); font-weight: var(--staerke-normal); }
+.urteil { display: inline-block; font-size: var(--schrift-xs); font-weight: var(--staerke-fett); padding: 1px var(--abstand-2);
+          border: 1px solid currentColor; border-radius: var(--radius-rund); white-space: nowrap; }
+.bewertung-zeile { display: grid; grid-template-columns: 180px 80px 1fr; gap: var(--abstand-3); align-items: baseline; padding: var(--abstand-2) 0; font-size: var(--schrift-sm); }
+.bewertung-zeile + .bewertung-zeile { border-top: 1px solid var(--farbe-rahmen); }
+.analyse-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--abstand-3); }
+.analyse-liste p { font-size: var(--schrift-sm); }
+.verweis { background: none; border: 0; padding: 0; font: inherit; color: var(--farbe-akzent); cursor: pointer; text-decoration: underline; }
 
 .glossar-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--abstand-4); }
 .glossar-liste .kachel h2 { font-size: var(--schrift-md); }
@@ -131,5 +156,6 @@ textarea.eingabe { resize: vertical; font-family: inherit; line-height: var(--ze
   .kopf { flex-wrap: wrap; gap: var(--abstand-2); padding: var(--abstand-2) var(--abstand-3); }
   .kopf #dateiname { order: 5; flex-basis: 100%; font-size: var(--schrift-sm); overflow-wrap: anywhere; }
   main { padding: var(--abstand-3); }
+  .bewertung-zeile { grid-template-columns: 1fr; gap: var(--abstand-1); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

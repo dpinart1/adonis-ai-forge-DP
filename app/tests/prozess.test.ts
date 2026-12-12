@@ -13,7 +13,7 @@ const lies = (pfad: string): unknown => {
 };
 const beispiel = (): any => structuredClone(lies('prompts/ausgabeformat.md'));
 const codes = (roh: unknown, art?: string) => pruefe(roh).befunde.filter((b) => !art || b.art === art).map((b) => b.code);
-const faelle = readdirSync('tests/faelle').filter((f) => f.endsWith('.md')).map((f) => `tests/faelle/${f}`);
+const faelle = readdirSync('tests/faelle').filter((f) => f.endsWith('.md') && !f.endsWith('_analyse.md')).map((f) => `tests/faelle/${f}`);
 
 describe('Einlesen', () => {
   test('reines JSON', () => expect(leseText('{"format":"prozess-json/1","schritte":[]}')).toHaveProperty('roh'));

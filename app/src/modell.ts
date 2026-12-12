@@ -21,6 +21,7 @@ export class Modell {
   private laneVon = new Map<string, string>();
   private eingepasst = false;
   private passtGerade = false;
+  private marken = new Map<string, string>();
 
   constructor(
     private behaelter: HTMLElement,
@@ -31,6 +32,7 @@ export class Modell {
     // War das Modell eingepasst, bleibt es eingepasst; ein selbst gewaehlter Ausschnitt bleibt unberuehrt.
     new ResizeObserver(() => {
       if (!this.geladen) return;
+      if (!behaelter.clientWidth || !behaelter.clientHeight) return;
       this.viewer.get('canvas').resized();
       if (this.eingepasst) this.passend();
     }).observe(behaelter);
@@ -39,8 +41,9 @@ export class Modell {
   get geladen(): boolean { return this.xml !== ''; }
 
   /** Laedt BPMN-XML. Wirft bei unlesbarem Inhalt; der vorherige Stand ist dann verworfen. */
-  async lade(xml: string, farben: Farben): Promise<{ elemente: number; warnungen: number }> {
+  async lade(xml: string, farben: Farben, marken = new Map<string, string>()): Promise<{ elemente: number; warnungen: number }> {
     this.viewer?.destroy();
+    this.marken = marken;
     this.xml = '';
     this.gewaehlt = '';
     this.beiWahl(null);
@@ -57,6 +60,8 @@ export class Modell {
       for (const knoten of el.businessObject.flowNodeRef ?? []) this.laneVon.set(knoten.id, nameVon(el));
     }
 
+    for (const [id, klasse] of marken) if (register.get(id)) this.viewer.get('canvas').addMarker(id, klasse);
+
     const bus = this.viewer.get('eventBus');
     bus.on('element.click', (ev: { element: Element }) => this.waehle(ev.element.id));
     bus.on('canvas.viewbox.changed', () => {
@@ -72,7 +77,7 @@ export class Modell {
     if (!this.geladen) return;
     const ausschnitt = this.viewer.get('canvas').viewbox();
     const wahl = this.gewaehlt;
-    await this.lade(this.xml, farben);
+    await this.lade(this.xml, farben, this.marken);
     this.viewer.get('canvas').viewbox(ausschnitt);
     if (wahl) this.waehle(wahl);
   }
@@ -108,12 +113,32 @@ export class Modell {
     };
   }
 
+  /** Das Diagramm als SVG-Text, unabhaengig von der Anzeige (fuer den Report). Marken bleiben als Klassen erhalten. */
+  static async bild(xml: string, farben: Farben, marken: Map<string, string>): Promise<string> {
+    const platz = document.createElement('div');
+    platz.style.cssText = 'position:absolute;left:-10000px;top:0;width:1200px;height:800px';
+    document.body.append(platz);
+    const viewer: any = new NavigatedViewer({
+      container: platz,
+      bpmnRenderer: { defaultFillColor: farben.flaeche, defaultStrokeColor: farben.strich, defaultLabelColor: farben.text },
+    });
+    try {
+      await viewer.importXML(xml);
+      for (const [id, klasse] of marken) if (viewer.get('elementRegistry').get(id)) viewer.get('canvas').addMarker(id, klasse);
+      const { svg } = await viewer.saveSVG();
+      return String(svg).replace(/^<\?xml[^>]*\?>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/, '').replace(/<!--[\s\S]*?-->\s*/g, '');
+    } finally { viewer.destroy(); platz.remove(); }
+  }
+
   zoome(schritt: number): void {
     if (!this.geladen) return;
     this.viewer.get('zoomScroll').stepZoom(schritt);
   }
   passend(): void {
     if (!this.geladen) return;
+    // Auf einer verdeckten Seite hat die Flaeche keine Groesse. Dann wird eingepasst, sobald sie wieder sichtbar ist.
+    this.eingepasst = true;
+    if (!this.behaelter.clientWidth || !this.behaelter.clientHeight) return;
     this.passtGerade = true;
     try { this.viewer.get('canvas').zoom('fit-viewport', 'auto'); } finally { this.passtGerade = false; }
     this.eingepasst = true;

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.22/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.22",
+  "version": "1.0.0",
+  "id": "__APP_ID__",
+  "developer": {
+    "name": "__ORGANISATION__",
+    "websiteUrl": "https://www.example.com",
+    "privacyUrl": "https://www.example.com/privacy",
+    "termsOfUseUrl": "https://www.example.com/terms"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "Prozessanalyst",
+    "full": "Prozessanalyst für die BPMN-Werkbank"
+  },
+  "description": {
+    "short": "Prozesse aufnehmen, analysieren und verbessern.",
+    "full": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie nach Zeit, Qualität, Kosten, Risiko, Digitalisierung und Kundensicht und erarbeitet Verbesserungen mit dem Nutzer. Das Ergebnis sind Dateien für die BPMN-Werkbank."
+  },
+  "accentColor": "#101D30",
+  "copilotAgents": {
+    "declarativeAgents": [
+      {
+        "id": "prozessanalyst",
+        "file": "declarativeAgent.json"
+      }
+    ]
+  },
+  "validDomains": []
+}
