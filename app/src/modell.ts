@@ -1,0 +1,128 @@
+// BPMN-Anzeige: laden, zoomen, Element waehlen, Beschreibung des Elements liefern.
+import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Element = any;
+
+export interface Verweis { id: string; name: string; fluss: string; typ: string }
+export interface Beschreibung {
+  id: string; typ: string; name: string; pool: string; lane: string; doku: string;
+  eingehend: Verweis[]; ausgehend: Verweis[]; quelle?: Verweis; ziel?: Verweis;
+}
+export interface Farben { flaeche: string; strich: string; text: string }
+
+const kurzTyp = (el: Element): string => String(el?.businessObject?.$type ?? el?.type ?? '').replace(/^bpmn:/, '');
+const nameVon = (el: Element): string => String(el?.businessObject?.name ?? '').trim();
+
+export class Modell {
+  private viewer: any = null;
+  private xml = '';
+  private gewaehlt = '';
+  private laneVon = new Map<string, string>();
+  private eingepasst = false;
+  private passtGerade = false;
+
+  constructor(
+    private behaelter: HTMLElement,
+    private beiWahl: (b: Beschreibung | null) => void,
+    private beiZoom: (faktor: number) => void,
+  ) {
+    // Aendert sich die Groesse der Flaeche (Fenster, schmale Ansicht), muss die Anzeige neu vermessen werden.
+    // War das Modell eingepasst, bleibt es eingepasst; ein selbst gewaehlter Ausschnitt bleibt unberuehrt.
+    new ResizeObserver(() => {
+      if (!this.geladen) return;
+      this.viewer.get('canvas').resized();
+      if (this.eingepasst) this.passend();
+    }).observe(behaelter);
+  }
+
+  get geladen(): boolean { return this.xml !== ''; }
+
+  /** Laedt BPMN-XML. Wirft bei unlesbarem Inhalt; der vorherige Stand ist dann verworfen. */
+  async lade(xml: string, farben: Farben): Promise<{ elemente: number; warnungen: number }> {
+    this.viewer?.destroy();
+    this.xml = '';
+    this.gewaehlt = '';
+    this.beiWahl(null);
+    this.viewer = new NavigatedViewer({
+      container: this.behaelter,
+      bpmnRenderer: { defaultFillColor: farben.flaeche, defaultStrokeColor: farben.strich, defaultLabelColor: farben.text },
+    });
+    const { warnings } = await this.viewer.importXML(xml);
+    this.xml = xml;
+
+    const register = this.viewer.get('elementRegistry');
+    this.laneVon.clear();
+    for (const el of register.filter((e: Element) => kurzTyp(e) === 'Lane')) {
+      for (const knoten of el.businessObject.flowNodeRef ?? []) this.laneVon.set(knoten.id, nameVon(el));
+    }
+
+    const bus = this.viewer.get('eventBus');
+    bus.on('element.click', (ev: { element: Element }) => this.waehle(ev.element.id));
+    bus.on('canvas.viewbox.changed', () => {
+      if (!this.passtGerade) this.eingepasst = false;
+      this.beiZoom(this.viewer.get('canvas').zoom());
+    });
+    this.passend();
+    return { elemente: register.getAll().length, warnungen: warnings.length };
+  }
+
+  /** Zeichnet das geladene Modell mit anderen Farben neu (Theme-Wechsel); Ausschnitt und Auswahl bleiben. */
+  async faerbeNeu(farben: Farben): Promise<void> {
+    if (!this.geladen) return;
+    const ausschnitt = this.viewer.get('canvas').viewbox();
+    const wahl = this.gewaehlt;
+    await this.lade(this.xml, farben);
+    this.viewer.get('canvas').viewbox(ausschnitt);
+    if (wahl) this.waehle(wahl);
+  }
+
+  waehle(id: string): void {
+    const leinwand = this.viewer.get('canvas');
+    const register = this.viewer.get('elementRegistry');
+    if (this.gewaehlt && register.get(this.gewaehlt)) leinwand.removeMarker(this.gewaehlt, 'gewaehlt');
+    const el = register.get(id);
+    // Klick auf die leere Flaeche (Wurzel) oder ein Etikett ohne eigenes Element hebt die Auswahl auf.
+    const ziel = el?.labelTarget ?? el;
+    if (!ziel || ziel === leinwand.getRootElement()) { this.gewaehlt = ''; this.beiWahl(null); return; }
+    this.gewaehlt = ziel.id;
+    leinwand.addMarker(ziel.id, 'gewaehlt');
+    this.beiWahl(this.beschreibe(ziel));
+  }
+
+  private beschreibe(el: Element): Beschreibung {
+    const bo = el.businessObject;
+    let pool = '';
+    for (let p = el; p; p = p.parent) if (kurzTyp(p) === 'Participant') { pool = nameVon(p); break; }
+    const verweis = (fluss: Element, anderes: Element): Verweis =>
+      ({ id: anderes?.id ?? '', name: nameVon(anderes) || kurzTyp(anderes), fluss: nameVon(fluss), typ: kurzTyp(fluss) });
+    const istFluss = Array.isArray(el.waypoints);
+    return {
+      id: el.id, typ: kurzTyp(el), name: nameVon(el), pool,
+      lane: kurzTyp(el) === 'Lane' ? '' : this.laneVon.get(el.id) ?? '',
+      doku: (bo.documentation ?? []).map((d: { text?: string }) => (d.text ?? '').trim()).filter(Boolean).join('\n\n'),
+      eingehend: istFluss ? [] : (el.incoming ?? []).map((f: Element) => verweis(f, f.source)),
+      ausgehend: istFluss ? [] : (el.outgoing ?? []).map((f: Element) => verweis(f, f.target)),
+      quelle: istFluss ? verweis(el, el.source) : undefined,
+      ziel: istFluss ? verweis(el, el.target) : undefined,
+    };
+  }
+
+  zoome(schritt: number): void {
+    if (!this.geladen) return;
+    this.viewer.get('zoomScroll').stepZoom(schritt);
+  }
+  passend(): void {
+    if (!this.geladen) return;
+    this.passtGerade = true;
+    try { this.viewer.get('canvas').zoom('fit-viewport', 'auto'); } finally { this.passtGerade = false; }
+    this.eingepasst = true;
+  }
+  /** Bringt ein Element in die Bildmitte, ohne den Zoom zu aendern. */
+  zeige(id: string): void {
+    const el = this.viewer.get('elementRegistry').get(id);
+    if (!el) return;
+    this.viewer.get('canvas').scrollToElement(el, { top: 80, bottom: 80, left: 80, right: 80 });
+    this.waehle(id);
+  }
+}

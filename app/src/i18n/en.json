@@ -1,0 +1,47 @@
+{
+  "app": { "titel": "BPMN Workbench", "lokal": "Runs locally only. No data leaves this computer." },
+  "menue": { "titel": "Main menu", "modell": "Model", "glossar": "Glossary", "einstellungen": "Settings" },
+  "zustand": { "fehler_titel": "That did not work" },
+  "modell": {
+    "oeffnen": "Open BPMN file",
+    "zoom_rein": "Zoom in", "zoom_raus": "Zoom out", "zoom_passend": "Fit to view",
+    "leer_titel": "No model loaded yet",
+    "leer_text": "Open a BPMN file (.bpmn or .xml) or drop it onto this area.",
+    "fehler_datei": "The file “{name}” is not a readable BPMN 2.0 model. ({grund})",
+    "fehler_typ": "The file “{name}” does not end in .bpmn or .xml.",
+    "geladen": "{elemente} elements"
+  },
+  "detail": {
+    "leer_titel": "Select an element",
+    "leer_text": "Click an element in the diagram. Its description, responsibility and connections appear here.",
+    "ohne_name": "(unnamed)",
+    "pool": "Pool", "lane": "Lane",
+    "beschreibung": "Description", "keine_beschreibung": "No description is stored for this element.",
+    "eingehend": "Predecessors", "ausgehend": "Successors", "von": "From", "nach": "To",
+    "ueber": "via “{fluss}”", "nachricht": "Message", "kennung": "ID"
+  },
+  "typ": {
+    "Task": "Task", "UserTask": "User task", "ServiceTask": "Service task", "ManualTask": "Manual task",
+    "SendTask": "Send task", "ReceiveTask": "Receive task", "ScriptTask": "Script task", "BusinessRuleTask": "Business rule task",
+    "SubProcess": "Sub-process", "CallActivity": "Call activity",
+    "StartEvent": "Start event", "EndEvent": "End event",
+    "IntermediateThrowEvent": "Intermediate event (throwing)", "IntermediateCatchEvent": "Intermediate event (catching)", "BoundaryEvent": "Boundary event",
+    "ExclusiveGateway": "Exclusive gateway", "ParallelGateway": "Parallel gateway", "InclusiveGateway": "Inclusive gateway", "EventBasedGateway": "Event-based gateway",
+    "Participant": "Pool", "Lane": "Lane",
+    "SequenceFlow": "Sequence flow", "MessageFlow": "Message flow", "Association": "Association",
+    "DataObjectReference": "Data object", "DataStoreReference": "Data store", "TextAnnotation": "Annotation", "Group": "Group"
+  },
+  "glossar": { "suche": "Search term", "leer": "No term matches “{suche}”." },
+  "einstellungen": {
+    "theme": "Appearance", "theme_hell": "Light", "theme_dunkel": "Dark", "theme_system": "System",
+    "sprache": "Language",
+    "akzent": "Accent colour", "akzent_blau": "Blue", "akzent_petrol": "Teal", "akzent_violett": "Violet",
+    "schrift": "Font size", "schrift_klein": "Small", "schrift_normal": "Normal", "schrift_gross": "Large",
+    "daten": "Back up settings", "export": "Export", "import": "Import",
+    "import_fehler": "The file contains no readable settings.",
+    "zuruecksetzen": "Reset to factory defaults", "zuruecksetzen_knopf": "Reset",
+    "zuruecksetzen_frage": "Reset all settings to factory defaults?",
+    "version": "Version",
+    "hinweis_daten": "Only these settings are stored. Loaded models stay in memory and are gone once the window is closed."
+  }
+}

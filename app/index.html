@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BPMN-Werkbank</title>
+</head>
+<body>
+<div class="app">
+  <nav class="seitenleiste" aria-label="Hauptmenü" data-i18n-aria="menue.titel">
+    <div class="marke"><span class="marke-zeichen" aria-hidden="true"></span><span data-i18n="app.titel"></span></div>
+    <button class="menue-punkt" data-seite="modell" data-i18n="menue.modell"></button>
+    <button class="menue-punkt" data-seite="glossar" data-i18n="menue.glossar"></button>
+    <button class="menue-punkt" data-seite="einstellungen" data-i18n="menue.einstellungen"></button>
+    <div class="seitenleiste-fuss"><span data-i18n="app.lokal"></span></div>
+  </nav>
+
+  <div class="haupt">
+    <header class="kopf">
+      <h1 id="seitentitel"></h1>
+      <span id="dateiname" class="gedaempft"></span>
+      <span class="fuell"></span>
+      <div class="schalter" role="group" data-i18n-aria="einstellungen.sprache" id="kopf-sprache"></div>
+      <div class="schalter" role="group" data-i18n-aria="einstellungen.theme" id="kopf-theme"></div>
+    </header>
+
+    <main>
+      <section id="seite-modell" class="seite">
+        <div class="werkzeug">
+          <button id="oeffnen" class="knopf knopf-haupt" data-i18n="modell.oeffnen"></button>
+          <input id="datei" type="file" accept=".bpmn,.xml" hidden>
+          <span class="fuell"></span>
+          <button id="zoom-raus" class="knopf" data-i18n-aria="modell.zoom_raus" data-i18n-title="modell.zoom_raus">−</button>
+          <span id="zoom-wert" class="zoom-wert gedaempft"></span>
+          <button id="zoom-rein" class="knopf" data-i18n-aria="modell.zoom_rein" data-i18n-title="modell.zoom_rein">+</button>
+          <button id="zoom-passend" class="knopf" data-i18n="modell.zoom_passend"></button>
+        </div>
+        <div class="modell-flaeche">
+          <div class="kachel leinwand-kachel" id="abwurf">
+            <div id="leinwand"></div>
+            <div id="leer" class="leer">
+              <h2 data-i18n="modell.leer_titel"></h2>
+              <p class="gedaempft" data-i18n="modell.leer_text"></p>
+            </div>
+            <div id="fehler" class="leer" hidden>
+              <h2 data-i18n="zustand.fehler_titel"></h2>
+              <p id="fehler-text" class="gedaempft"></p>
+            </div>
+          </div>
+          <aside class="kachel detail" id="detail" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <section id="seite-glossar" class="seite" hidden>
+        <input id="glossar-suche" class="eingabe" type="search" data-i18n-placeholder="glossar.suche" data-i18n-aria="glossar.suche">
+        <div id="glossar-liste" class="glossar-liste"></div>
+      </section>
+
+      <section id="seite-einstellungen" class="seite" hidden>
+        <div class="kachel einstellungen" id="einstellungen"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

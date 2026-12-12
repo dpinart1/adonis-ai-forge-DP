@@ -1,0 +1,155 @@
+{
+  "$kommentar": "devcraft Design-Tokens. Beide Themes sind vollstaendig belegt. Ab hier steht kein Farbwert, keine Schriftgroesse und kein Schattenwert mehr im Code.",
+  "meta": {
+    "projekt": "BPMN-Werkbank",
+    "richtung": "dunkelblau",
+    "dichte": "normal",
+    "stand": "2026-12-12T21:55:28.060Z"
+  },
+  "farbe": {
+    "hell": {
+      "hintergrund": "#F4F7FB",
+      "flaeche": "#FFFFFF",
+      "flaeche-erhoben": "#FFFFFF",
+      "text": "#17263D",
+      "text-gedaempft": "#53637B",
+      "rahmen": "#D9E1EC",
+      "akzent": "#245CDC",
+      "akzent-text": "#FFFFFF",
+      "schaltflaeche": "#2563EB",
+      "schaltflaeche-text": "#FFFFFF",
+      "auswahl": "#EAF1FF",
+      "erfolg": "#22714A",
+      "warnung": "#935600",
+      "fehler": "#AE2A20"
+    },
+    "dunkel": {
+      "hintergrund": "#0E1522",
+      "flaeche": "#162033",
+      "flaeche-erhoben": "#1D304C",
+      "text": "#F1F5FB",
+      "text-gedaempft": "#BCC9DA",
+      "rahmen": "#31435E",
+      "akzent": "#91B9FF",
+      "akzent-text": "#0E1522",
+      "schaltflaeche": "#2563EB",
+      "schaltflaeche-text": "#FFFFFF",
+      "auswahl": "#223A60",
+      "erfolg": "#5DC28B",
+      "warnung": "#E3A541",
+      "fehler": "#F1897E"
+    },
+    "seitenleiste": {
+      "$kommentar": "In beiden Themes dunkelblau.",
+      "hintergrund": "#101D30",
+      "text": "#F3F7FF",
+      "text-gedaempft": "#A6B7CF",
+      "aktiv": "#2563EB",
+      "aktiv-text": "#FFFFFF",
+      "rahmen": "#2A3B54",
+      "hover": "#1D304C"
+    }
+  },
+  "kachel": {
+    "$kommentar": "Kacheloptik ist Standard. Schatten trennt Flaechen, nicht Zeilen.",
+    "radius": "12px",
+    "innenabstand": "20px",
+    "rahmenbreite": "1px",
+    "schatten": {
+      "ruhe": "0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.06)",
+      "hover": "0 2px 4px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.10)",
+      "ruhe-dunkel": "0 1px 2px rgba(0,0,0,0.30), 0 2px 8px rgba(0,0,0,0.24)",
+      "hover-dunkel": "0 2px 4px rgba(0,0,0,0.36), 0 8px 24px rgba(0,0,0,0.30)"
+    }
+  },
+  "radius": {
+    "klein": "6px",
+    "normal": "12px",
+    "gross": "16px",
+    "rund": "9999px"
+  },
+  "abstand": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "6": "24px",
+    "8": "32px",
+    "12": "48px"
+  },
+  "schrift": {
+    "familie": {
+      "text": "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif",
+      "mono": "'Cascadia Mono', Consolas, ui-monospace, SFMono-Regular, monospace"
+    },
+    "groesse": {
+      "xs": "12px",
+      "sm": "14px",
+      "md": "16px",
+      "lg": "20px",
+      "xl": "26px",
+      "2xl": "34px"
+    },
+    "zeilenhoehe": {
+      "eng": "1.3",
+      "normal": "1.55",
+      "weit": "1.7"
+    },
+    "staerke": {
+      "normal": "400",
+      "mittel": "500",
+      "fett": "600"
+    },
+    "skalierung": {
+      "$kommentar": "Faktor der Einstellungsseite; wirkt auf die gesamte Oberflaeche.",
+      "klein": "0.9",
+      "normal": "1.0",
+      "gross": "1.15"
+    }
+  },
+  "sprache": {
+    "$kommentar": "Deutsch und Englisch sind Standard. Texte liegen in i18n/de.json und i18n/en.json mit identischen Schluesseln.",
+    "vorgabe": "de",
+    "verfuegbar": [
+      "de",
+      "en"
+    ],
+    "persistenz": "localStorage:sprache"
+  },
+  "theme": {
+    "vorgabe": "system",
+    "verfuegbar": [
+      "hell",
+      "dunkel",
+      "system"
+    ],
+    "persistenz": "localStorage:theme"
+  },
+  "bewegung": {
+    "$kommentar": "prefers-reduced-motion wird respektiert: dann alle Dauern auf 0.",
+    "schnell": "120ms",
+    "normal": "200ms",
+    "kurve": "cubic-bezier(0.4, 0, 0.2, 1)"
+  },
+  "akzent": {
+    "$kommentar": "Auswahl der Einstellungsseite. Jeder Eintrag ersetzt farbe.<theme>.akzent und akzent-text.",
+    "blau": {
+      "hell": "#245CDC",
+      "hell-text": "#FFFFFF",
+      "dunkel": "#91B9FF",
+      "dunkel-text": "#0E1522"
+    },
+    "petrol": {
+      "hell": "#0F6E7A",
+      "hell-text": "#FFFFFF",
+      "dunkel": "#7FD6E0",
+      "dunkel-text": "#0E1522"
+    },
+    "violett": {
+      "hell": "#6D3FD1",
+      "hell-text": "#FFFFFF",
+      "dunkel": "#C3ADFF",
+      "dunkel-text": "#0E1522"
+    }
+  }
+}

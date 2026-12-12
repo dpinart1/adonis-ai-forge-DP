@@ -1,0 +1,47 @@
+{
+  "app": { "titel": "BPMN-Werkbank", "lokal": "Läuft nur lokal. Keine Daten verlassen diesen Rechner." },
+  "menue": { "titel": "Hauptmenü", "modell": "Modell", "glossar": "Glossar", "einstellungen": "Einstellungen" },
+  "zustand": { "fehler_titel": "Das hat nicht geklappt" },
+  "modell": {
+    "oeffnen": "BPMN-Datei öffnen",
+    "zoom_rein": "Vergrößern", "zoom_raus": "Verkleinern", "zoom_passend": "Einpassen",
+    "leer_titel": "Noch kein Modell geladen",
+    "leer_text": "Öffne eine BPMN-Datei (.bpmn oder .xml) oder ziehe sie auf diese Fläche.",
+    "fehler_datei": "Die Datei „{name}“ ist kein lesbares BPMN-2.0-Modell. ({grund})",
+    "fehler_typ": "Die Datei „{name}“ hat keine der Endungen .bpmn oder .xml.",
+    "geladen": "{elemente} Elemente"
+  },
+  "detail": {
+    "leer_titel": "Element auswählen",
+    "leer_text": "Klicke im Diagramm auf ein Element. Hier erscheinen dann Beschreibung, Zuständigkeit und Verbindungen.",
+    "ohne_name": "(ohne Bezeichnung)",
+    "pool": "Pool", "lane": "Lane",
+    "beschreibung": "Beschreibung", "keine_beschreibung": "Für dieses Element ist keine Beschreibung hinterlegt.",
+    "eingehend": "Vorgänger", "ausgehend": "Nachfolger", "von": "Von", "nach": "Nach",
+    "ueber": "über „{fluss}“", "nachricht": "Nachricht", "kennung": "Kennung"
+  },
+  "typ": {
+    "Task": "Aufgabe", "UserTask": "Benutzeraufgabe", "ServiceTask": "Service-Aufgabe", "ManualTask": "Manuelle Aufgabe",
+    "SendTask": "Sende-Aufgabe", "ReceiveTask": "Empfangs-Aufgabe", "ScriptTask": "Skript-Aufgabe", "BusinessRuleTask": "Geschäftsregel-Aufgabe",
+    "SubProcess": "Teilprozess", "CallActivity": "Aufruf-Aktivität",
+    "StartEvent": "Startereignis", "EndEvent": "Endereignis",
+    "IntermediateThrowEvent": "Zwischenereignis (auslösend)", "IntermediateCatchEvent": "Zwischenereignis (eintretend)", "BoundaryEvent": "Angeheftetes Ereignis",
+    "ExclusiveGateway": "Exklusives Gateway", "ParallelGateway": "Paralleles Gateway", "InclusiveGateway": "Inklusives Gateway", "EventBasedGateway": "Ereignisbasiertes Gateway",
+    "Participant": "Pool", "Lane": "Lane",
+    "SequenceFlow": "Sequenzfluss", "MessageFlow": "Nachrichtenfluss", "Association": "Assoziation",
+    "DataObjectReference": "Datenobjekt", "DataStoreReference": "Datenspeicher", "TextAnnotation": "Anmerkung", "Group": "Gruppe"
+  },
+  "glossar": { "suche": "Begriff suchen", "leer": "Kein Begriff passt zu „{suche}“." },
+  "einstellungen": {
+    "theme": "Darstellung", "theme_hell": "Hell", "theme_dunkel": "Dunkel", "theme_system": "System",
+    "sprache": "Sprache",
+    "akzent": "Akzentfarbe", "akzent_blau": "Blau", "akzent_petrol": "Petrol", "akzent_violett": "Violett",
+    "schrift": "Schriftgröße", "schrift_klein": "Klein", "schrift_normal": "Normal", "schrift_gross": "Groß",
+    "daten": "Einstellungen sichern", "export": "Exportieren", "import": "Importieren",
+    "import_fehler": "Die Datei enthält keine lesbaren Einstellungen.",
+    "zuruecksetzen": "Auf Auslieferungszustand zurücksetzen", "zuruecksetzen_knopf": "Zurücksetzen",
+    "zuruecksetzen_frage": "Alle Einstellungen auf den Auslieferungszustand zurücksetzen?",
+    "version": "Version",
+    "hinweis_daten": "Gespeichert werden nur diese Einstellungen. Geladene Modelle bleiben im Arbeitsspeicher und sind nach dem Schließen des Fensters weg."
+  }
+}
