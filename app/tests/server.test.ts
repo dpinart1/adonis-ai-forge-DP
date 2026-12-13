@@ -434,6 +434,26 @@ describe('Einrichtung und Installation (Haertung nach der getrennten Pruefung)',
   };
   const umgebung = (heim: string, mehr: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: heim, USERPROFILE: heim, ...mehr });
 
+  it('installiert aus dem Repo (einspielen.mjs), richtet home ein und meldet ein lesbares Ergebnis', () => {
+    const heim = mkdtempSync(join(tmpdir(), 'werkbank-einspielen-heim-'));
+    mkdirSync(join(heim, 'Desktop'));
+    const skript = join(app, 'scripts/einspielen.mjs');
+    const lauf = (...schalter: string[]) => spawnSync('node', [skript, '--ohne-bau', ...schalter], { env: umgebung(heim, { WERKBANK_PRUEFPORT: '4793' }), encoding: 'utf8' });
+    const erg = (aus: string) => JSON.parse(aus.trim().split('\n').at(-1)!.replace(/^ERGEBNIS /, ''));
+    const erster = lauf();
+    expect(erster.status).toBe(0);
+    expect(erg(erster.stdout)).toMatchObject({ ok: true, modus: 'enterprise', stufe: 5, ort: join(heim, 'Applications/BPMN-Werkbank') });
+    expect(existsSync(join(heim, '.bpmn-werkbank'))).toBe(false);
+    expect(existsSync(join(heim, 'Applications/BPMN-Werkbank/node_modules'))).toBe(false);
+    const zweiter = lauf('--home');
+    expect(erg(zweiter.stdout)).toMatchObject({ ok: true, modus: 'home', konfigFehler: [] });
+    // Der Schluessel wird nie eingetragen; ein unbekannter Schalter aendert nichts und endet mit Fehler
+    expect(JSON.parse(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8')).modell.schluessel).toBe('');
+    const falsch = lauf('--alles');
+    expect(falsch.status).toBe(1);
+    expect(erg(falsch.stdout)).toMatchObject({ ok: false, stufe: 0 });
+  }, 60000);
+
   it('ergaenzt beim Einrichten die fehlende Rechnerbindung einer vom Installer uebernommenen Konfiguration (Codex-Befund)', () => {
     const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-bind-'));
     const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
