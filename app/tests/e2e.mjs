@@ -482,7 +482,9 @@ try {
   pruefe(await seite.inputValue('#einfuegen') === '', 'Eingabefeld bleibt nach erfolgreichem Laden gefuellt');
   await seite.click('.menue-punkt[data-seite="modell"]');
   await seite.click('#hinweise details button');
-  await seite.click('.reiter[data-reiter="schritte"]');
+  // Wechsel der Darstellung zeichnet alles neu: erst dabei wuerde ein am Kasten haengendes Urteil kippen
+  await seite.click('#kopf-theme button[data-wert="dunkel"]');
+  await seite.click('#kopf-theme button[data-wert="hell"]');
   pruefe(await seite.isHidden('#hinweise') && (await seite.textContent('#qualitaet-chip')) === 'Nachbesserung empfohlen', 'Schliessen der Hinweise macht aus dem Urteil ein Bestanden');
   // Beispiele: Prozess und Analyse ohne eigene Datei
   await seite.click('#beispiel');

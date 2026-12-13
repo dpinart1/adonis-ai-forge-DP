@@ -69,14 +69,43 @@ Die Arbeit ist geteilt: Das Sprachmodell bewertet und führt das Gespräch, die 
 
 Ordner `enterprise-agent/`, Anleitung dort. Formatvorgaben und Prüfskript kommen beim Paketbau aus der App (`prompts/`, `src/prozess.ts`, `src/analyse.ts`); es gibt keine zweite Fassung. Der Agent prüft sein Ergebnis damit selbst, bevor er es übergibt.
 
+## Getrennte Prüfung (Sicherheit und Funktion)
+
+Eine eigene Prüfsitzung ohne Schreibrechte hat den Stand `5167e3f` gelesen, gestartet und angegriffen. Ergebnis: 8 Sicherheits- und 12 Funktionsbefunde; die gescheiterten Angriffe (Host-Kopf, fremde Herkunft, Pfade, XSS über Modellantwort und Prozessinhalte, Enterprise ohne Außenverbindung) stehen im PR.
+
+| Befund | Stand |
+|---|---|
+| S1 Fehlertext des Sprachmodells (kann den Schlüssel wiederholen) ging an den Browser | behoben: nur Status an den Browser, Text geschwärzt auf die Konsole |
+| S2 Meldung des JSON-Parsers zur Konfigurationsdatei ging an den Browser | behoben: nur noch die Zeichenposition |
+| S3 E-Mail-Muster mit quadratischer Laufzeit | behoben: begrenztes Muster, Text je Schritt auf 20.000 Zeichen gekürzt |
+| S4 `/api/modelle` ohne Herkunftsprüfung | behoben: Prüfung für alle Aufrufe außer `/api/status` |
+| S5 Steckbrief übernahm Markdown und HTML aus dem Prozess | behoben: maskiert (`<`, `>`, `&`, eckige Klammern, führende Listen- und Überschriftenzeichen) |
+| S6 Eingabe `null` beendete den MCP-Server | behoben |
+| S7 `127.evil.com` galt als lokal | behoben |
+| S8 Kennzahlen rekursiv, Stapelüberlauf bei 8.000 Schritten | behoben |
+| F1 Antwort erschien erst am Ende, F2 abgeschnittenes Ergebnis galt als Gespräch, F3 leere Antwort ging erneut an das Modell, F10 Fehlerereignis im Strom wurde verschluckt | behoben |
+| F4 Ergebnis des Assistenten ersetzte den Prozess ohne Rückweg | behoben: „Rückgängig“ stellt den vorigen Prozess wieder her (nicht die Analyse dazu) |
+| F5 Qualitätsurteil hing am schließbaren Hinweiskasten und fehlte für den Soll-Prozess | behoben |
+| F6 Fehlalarme der Modellierungsregeln | behoben: Telefonnummer nur mit Landesvorwahl oder Ankündigungswort; Personenbezug und Namensdoppel sind Empfehlungen; Doppel nur je Rolle und nur für Aufgaben; offene parallele Teilung ist Empfehlung, wartende Zusammenführung verlangt Nachbesserung; mehr bekannte Abkürzungen |
+| F7 Unterlagen über der Größengrenze des Servers | behoben: Prüfung vor dem Senden, die Nachricht geht nicht erneut mit. Nur im Code, nicht im Browser geprüft |
+| F8 Fehlgeschlagenes Laden verwirft den Arbeitsstand | offen, siehe „Offene Punkte“ |
+| F9 Analyse ging in interner Form an n8n | behoben: wie geliefert im Format `analyse-json/1` |
+| F11 Verbindung nach einer zu großen Anfrage | behoben |
+| F12 Kante lief durch eine Aufgabe derselben Zeile | behoben für diesen Fall; andere Überschneidungen bleiben möglich |
+| V2 kein Zeitlimit zum Sprachmodell | offen: lange Antworten lokaler Modelle sollen nicht abbrechen; der Nutzer kann stoppen |
+| V3 `LIZENZEN.md` nennt nur die direkten Bibliotheken | offen |
+
+Vorschläge der Prüfsitzung, noch nicht gebaut: Gerüst mit vier Feldern für die erste Beschreibung (Auslöser, Beteiligte, Schritte, Ergebnis), im Enterprise-Setup als „Text für Copilot kopieren“; Befund in der Prüfliste öffnet das passende Feld im Formular; Namen direkt in der Schrittliste ändern; Änderungen des Assistenten im Diagramm markieren; Arbeitsstand lokal sichern (widerspricht der Entscheidung, keine Prozessdaten im Browser zu halten).
+
 ## Offene Punkte
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.
 - Layout: Linien können durch fremde Elemente laufen (siehe README, Grenzen des Layouts).
+- Laden einer fehlerhaften Datei über ein geladenes Modell: Der Arbeitsstand samt ungespeicherter Änderungen wird verworfen (Befund F8 der getrennten Prüfung). Das ist der in S2 vereinbarte und getestete Sollstand („kein Modell, Export gesperrt“); eine Umkehr braucht Daniels Entscheidung. Behoben ist nur, dass das Einfügefeld seinen Text behält.
 - Der Assistent (Home) ist nur gegen ein Stellvertreter-Modell mit festen Antworten geprüft. Ob ein lokales Modell die langen Anweisungen (rund 30.000 Zeichen) einhält und gültiges JSON liefert, ist nicht belegt.
 - Unterlagen für den Assistenten nur als Text (`.md`, `.txt`, `.json`, `.csv`, `.bpmn`); PDF und Word nicht.
 - Die Modellierungsregeln sind Heuristiken; die Namensregeln sind auf deutsche Benennung ausgelegt.
-- Die Gegenprüfung durch Codex steht aus: Codex ist in der Bauumgebung nicht installiert und nicht angemeldet. Ersatzweise hat eine getrennte Prüfsitzung den Stand gelesen und angegriffen.
+- Die Gegenprüfung durch Codex steht aus: Codex ist in der Bauumgebung nicht installiert und nicht angemeldet. Der fertige Auftrag dafür liegt in `docs/CODEX-PRUEFAUFTRAG.md` (lokal auf DP Home, Profil `dp_lesen`). Ersatzweise hat eine getrennte Prüfsitzung den Stand gelesen und angegriffen; ihre Befunde stehen im Abschnitt „Getrennte Prüfung“.
 - n8n ist gegen einen Stellvertreter-Webhook geprüft, nicht gegen eine n8n-Instanz. Der MCP-Server ist über das Protokoll geprüft, nicht in einem bestimmten Client.
 - ARIS als Quelle: Das Zurücklesen ist mit den Modellen dieses Repos und mit erzeugten Dateien geprüft, nicht mit einem echten ARIS-Export.
 - Der Agent ist nicht in einem Microsoft-365-Mandanten erprobt. Geprüft sind die dokumentierten Grenzen des Pakets und ein Durchlauf, in dem ein Claude-Modell den Agenten mit den Skills gespielt hat. Offen sind: Laden des Pakets, Verhalten des Copilot-Modells, Ausführen des Prüfskripts in der Skill-Sandbox, Bereitstellen der Datei zum Herunterladen.
