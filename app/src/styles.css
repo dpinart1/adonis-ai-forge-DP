@@ -156,7 +156,7 @@ textarea.eingabe { resize: vertical; font-family: inherit; line-height: var(--ze
 .seitenleiste-fuss .warn { color: var(--sl-text); font-weight: var(--staerke-mittel); }
 .modus { display: inline-block; font-size: var(--schrift-xs); font-weight: var(--staerke-fett); padding: 1px var(--abstand-2);
          border: 1px solid currentColor; border-radius: var(--radius-rund); white-space: nowrap; }
-.kopf .modus.home, .kachel .modus.home { color: var(--farbe-akzent); }
+.kopf .modus.home, .kachel .modus.home, .kopf .modus.flow, .kachel .modus.flow { color: var(--farbe-akzent); }
 .kopf .modus.enterprise, .kachel .modus.enterprise { color: var(--farbe-text-gedaempft); }
 
 /* ---------- Werkzeugleiste, Titelzeile ---------- */

@@ -25,6 +25,8 @@ export const KOPFZEILEN = {
   'Cache-Control': 'no-store',
 };
 const GRENZE = 2 * 1024 * 1024;
+/** Laengste Wartezeit auf einen Flow. Power Automate beantwortet eine wartende Anfrage hoechstens 120 Sekunden lang. */
+const FLOW_ZEIT = Number(process.env.WERKBANK_FLOW_ZEIT ?? 130000);
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
 export const istLokal = (hostname) => hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
@@ -57,18 +59,26 @@ export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
       fehler.push(`werkbank.config.json ist kein gueltiges JSON${stelle ? ` (Zeichen ${stelle})` : ''}`);
     }
   }
-  const willHome = roh?.modus === 'home';
+  // "home": eigenes Sprachmodell (lokal oder OpenRouter). "flow": Enterprise mit Firmen-KI ueber einen Power-Automate-Flow.
+  const willHome = roh?.modus === 'home' || roh?.modus === 'flow';
   const passt = willHome && typeof roh.rechner === 'string' && rechnerName(roh.rechner) === dieserRechner && dieserRechner !== '';
   if (willHome && !passt) fehler.push(typeof roh.rechner === 'string' && roh.rechner.trim()
     ? 'Die Konfiguration ist fuer einen anderen Rechner ausgestellt: Betriebsart enterprise'
     : 'Der Konfiguration fehlt die Angabe "rechner": Betriebsart enterprise. Mit home-einrichten neu anlegen.');
-  const modus = passt ? 'home' : 'enterprise';
+  const modus = passt ? roh.modus : 'enterprise';
   const k = { modus, fehler, modell: null, n8n: null };
-  if (modus !== 'home') return k;
+  if (modus === 'enterprise') return k;
+  if (modus === 'flow') {
+    // Die Adresse des Flows enthaelt seinen Zugangsschluessel (sig=...): sie bleibt wie ein Schluessel im Server.
+    const f = adresse(roh.flow?.adresse, 'flow.adresse', fehler);
+    if (!f && !fehler.length) fehler.push('flow.adresse fehlt: Adresse des Flows (HTTP-Ausloeser) eintragen');
+    if (f) k.modell = { art: 'flow', adresse: f.href, host: f.host, extern: !istLokal(f.hostname), name: 'Power Automate', schluessel: '' };
+    return k;
+  }
   const m = roh.modell ?? {};
   const u = adresse(m.adresse, 'modell.adresse', fehler);
   if (u) k.modell = {
-    adresse: u.href.replace(/\/+$/, ''), host: u.host, extern: !istLokal(u.hostname), name: String(m.name ?? '').slice(0, 200),
+    art: 'openai', adresse: u.href.replace(/\/+$/, ''), host: u.host, extern: !istLokal(u.hostname), name: String(m.name ?? '').slice(0, 200),
     schluessel: String(m.schluessel || process.env.WERKBANK_SCHLUESSEL || ''),
   };
   const w = adresse(roh.n8n?.webhook, 'n8n.webhook', fehler);
@@ -120,7 +130,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     if (pfad === '/api/status' && anfrage.method === 'GET') {
       return json(200, {
         modus: konfig.modus, version: VERSION, server: 'node', api: !!kern, konfigFehler: konfig.fehler,
-        modell: konfig.modell ? { host: konfig.modell.host, name: konfig.modell.name, extern: konfig.modell.extern, schluessel: !!konfig.modell.schluessel } : null,
+        modell: konfig.modell ? { art: konfig.modell.art, host: konfig.modell.host, name: konfig.modell.name, extern: konfig.modell.extern, schluessel: !!konfig.modell.schluessel } : null,
         n8n: konfig.n8n ? { host: konfig.n8n.host, extern: konfig.n8n.extern } : null,
       });
     }
@@ -131,6 +141,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     if ((herkunft && herkunft !== `http://${host}`) || (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none')) return json(403, { fehler: 'herkunft' });
     if (pfad === '/api/modelle' && anfrage.method === 'GET') {
       if (!konfig.modell) return json(403, { fehler: 'kein_modell' });
+      if (konfig.modell.art === 'flow') return json(404, { fehler: 'kein_verzeichnis' });
       try {
         const oben = await fetch(`${konfig.modell.adresse}/models`, { headers: kopfOben(), signal: AbortSignal.timeout(8000) });
         if (!oben.ok) return json(502, { fehler: 'modell', status: oben.status });
@@ -166,6 +177,31 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
       if (!gueltig || !modell) return json(400, { fehler: !modell ? 'modell_fehlt' : 'nachrichten' });
       const abbruch = new AbortController();
       antwort.on('close', () => abbruch.abort());
+      if (konfig.modell.art === 'flow') {
+        // Power-Automate-Flow: eine Anfrage, eine Antwort. Der Flow bekommt Anweisung und Gespraech als Text (fuer einen
+        // AI-Builder-Prompt) und zusaetzlich die Nachrichten einzeln. Die Antwort geht im gewohnten Stromformat an den Browser.
+        const system = nachrichten.filter((n) => n.role === 'system').map((n) => n.content).join('\n\n');
+        const rest = nachrichten.filter((n) => n.role !== 'system').map((n) => ({ role: n.role, content: n.content }));
+        const gespraech = rest.map((n) => `${n.role === 'user' ? 'NUTZER' : 'ASSISTENT'}:\n${n.content}`).join('\n\n');
+        let oben, text;
+        try {
+          oben = await fetch(konfig.modell.adresse, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([abbruch.signal, AbortSignal.timeout(FLOW_ZEIT)]),
+            body: JSON.stringify({ quelle: 'bpmn-werkbank', version: VERSION, anweisung: system, gespraech, frage: rest.at(-1)?.content ?? '', nachrichten: rest }),
+          });
+          text = await oben.text();
+        } catch (f) { return json(502, { fehler: f?.name === 'TimeoutError' ? 'flow_zeit' : 'nicht_erreichbar', text: String(f?.cause?.code ?? '') }); }
+        if (!oben.ok) {
+          console.error(`Flow antwortet mit ${oben.status}: ${schwaerze(text.slice(0, 300))}`);
+          return json(502, { fehler: 'flow', status: oben.status });
+        }
+        // Antwort als reiner Text oder als JSON mit dem Feld "antwort" (ersatzweise "text")
+        let inhalt = text;
+        if (/^\s*[{"]/.test(text)) { try { const j = JSON.parse(text); inhalt = typeof j === 'string' ? j : typeof j?.antwort === 'string' ? j.antwort : typeof j?.text === 'string' ? j.text : ''; } catch { /* kein JSON: als Text nehmen */ } }
+        if (!inhalt.trim() || inhalt.length > GRENZE) return json(502, { fehler: 'flow_antwort' });
+        antwort.writeHead(200, { ...KOPFZEILEN, 'Content-Type': 'text/event-stream; charset=utf-8' });
+        return antwort.end(`data: ${JSON.stringify({ choices: [{ delta: { content: inhalt }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      }
       let oben;
       try {
         oben = await fetch(`${konfig.modell.adresse}/chat/completions`, {
@@ -222,7 +258,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     return json(404, { fehler: 'unbekannt' });
   }
 
-  const schwaerze = (text) => (konfig.modell?.schluessel ? text.split(konfig.modell.schluessel).join('***') : text).replace(/(Bearer\s+)\S+/gi, '$1***');
+  const schwaerze = (text) => (konfig.modell?.schluessel ? text.split(konfig.modell.schluessel).join('***') : text).replace(/(Bearer\s+)\S+/gi, '$1***').replace(/\b(sig|code)=[^&\s"']+/gi, '$1=***');
   const kopfOben = () => (konfig.modell.schluessel ? { Authorization: `Bearer ${konfig.modell.schluessel}` } : {});
 
   return new Promise((ok, fehler) => {
@@ -243,6 +279,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     () => {
       const aussen = [konfig.modell?.extern ? konfig.modell.host : '', konfig.n8n?.extern ? konfig.n8n.host : ''].filter(Boolean);
       console.log(`Betriebsart: ${konfig.modus}${konfig.modell ? `, Sprachmodell ${konfig.modell.name || '(Auswahl in der App)'} ueber ${konfig.modell.host}` : ''}`);
+      if (konfig.modus !== 'enterprise' && !konfig.modell) console.log('Kein Sprachmodell eingerichtet: die Werkbank arbeitet ohne Verbindung nach aussen.');
       if (aussen.length) console.log(`ACHTUNG: Prozessinhalte verlassen diesen Rechner in Richtung ${aussen.join(', ')}.`);
       console.log(`BPMN-Werkbank laeuft: http://127.0.0.1:${port}  (Beenden mit Strg+C)`);
     },

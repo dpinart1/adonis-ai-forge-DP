@@ -281,3 +281,107 @@ describe('MCP-Server', () => {
     expect(antworten.filter((a) => a.error?.code === -32600)).toHaveLength(3);
   });
 });
+
+describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => {
+  const anfragen: { url: string; body: any }[] = [];
+  let stub: Server, flow: Server, F = '', adresse = '';
+  beforeAll(async () => {
+    stub = createServer((a, r) => {
+      let roh = '';
+      a.on('data', (d) => { roh += d; });
+      a.on('end', () => {
+        const body = JSON.parse(roh);
+        anfragen.push({ url: a.url ?? '', body });
+        if (body.frage === 'kaputt') { r.writeHead(500); return r.end(`Fehler bei ${adresse}`); }
+        if (body.frage === 'leer') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end('{}'); }
+        if (body.frage === 'text') { r.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return r.end('Antwort als Text mit {Klammer}'); }
+        if (body.frage === 'traege') return void setTimeout(() => { r.writeHead(200); r.end('zu spaet'); }, 1500);
+        r.writeHead(200, { 'Content-Type': 'application/json' }); r.end(JSON.stringify({ antwort: 'Hallo vom Flow' }));
+      });
+    });
+    await new Promise<void>((ok) => stub.listen(0, '127.0.0.1', ok));
+    adresse = `http://127.0.0.1:${portVon(stub)}/workflows/abc/triggers/manual/paths/invoke?api-version=1&sig=GEHEIM-SIG`;
+    flow = await starte(0, ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse } })));
+    F = `http://127.0.0.1:${portVon(flow)}`;
+  });
+  afterAll(() => { stub?.close(); flow?.close(); });
+  const frage = (text: string) => post(F, '/api/chat', { nachrichten: [{ role: 'system', content: 'ANWEISUNG' }, { role: 'user', content: 'Erste Frage' }, { role: 'assistant', content: 'Erste Antwort' }, { role: 'user', content: text }] });
+
+  it('gilt nur mit Adresse und nur fuer den eingetragenen Rechner', () => {
+    expect(ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse } }))).toMatchObject({ modus: 'flow', modell: { art: 'flow', name: 'Power Automate' }, n8n: null, fehler: [] });
+    const fremd = ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse } }, 'ein-anderer-rechner'));
+    expect(fremd).toMatchObject({ modus: 'enterprise', modell: null });
+    const ohne = ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse: '' } }));
+    expect(ohne.modell).toBeNull();
+    expect(ohne.fehler.join(' ')).toContain('flow.adresse');
+    expect(ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse: 'http://prod-1.westeurope.logic.azure.com/x?sig=1' } })).modell).toBeNull();
+    // Ein Webhook fuer n8n gehoert zur Betriebsart home und wird hier nicht uebernommen
+    expect(ladeKonfig(konfigDatei({ modus: 'flow', flow: { adresse }, n8n: { webhook: 'https://n8n.example/x' } })).n8n).toBeNull();
+  });
+
+  it('nennt im Status die Betriebsart und den Host, nie die Adresse mit ihrem Schluessel', async () => {
+    const text = await (await fetch(`${F}/api/status`)).text();
+    const status = JSON.parse(text);
+    expect(status).toMatchObject({ modus: 'flow', modell: { art: 'flow', host: `127.0.0.1:${portVon(stub)}`, name: 'Power Automate' }, n8n: null });
+    expect(text).not.toContain('GEHEIM');
+    expect(text).not.toContain('workflows');
+  });
+
+  it('schickt Anweisung, Gespraech und Frage an den Flow und gibt die Antwort im Stromformat zurueck', async () => {
+    anfragen.length = 0;
+    const r = await frage('Zweite Frage');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/event-stream');
+    const strom = await r.text();
+    expect(strom).toContain('data: [DONE]');
+    expect(JSON.parse(strom.split('\n')[0].slice(5)).choices[0]).toMatchObject({ delta: { content: 'Hallo vom Flow' }, finish_reason: 'stop' });
+    expect(anfragen).toHaveLength(1);
+    expect(anfragen[0].url).toContain('sig=GEHEIM-SIG');
+    expect(anfragen[0].body).toMatchObject({
+      quelle: 'bpmn-werkbank', anweisung: 'ANWEISUNG', frage: 'Zweite Frage',
+      gespraech: 'NUTZER:\nErste Frage\n\nASSISTENT:\nErste Antwort\n\nNUTZER:\nZweite Frage',
+      nachrichten: [{ role: 'user', content: 'Erste Frage' }, { role: 'assistant', content: 'Erste Antwort' }, { role: 'user', content: 'Zweite Frage' }],
+    });
+  });
+
+  it('nimmt auch eine Antwort als reinen Text an', async () => {
+    const strom = await (await frage('text')).text();
+    expect(JSON.parse(strom.split('\n')[0].slice(5)).choices[0].delta.content).toBe('Antwort als Text mit {Klammer}');
+  });
+
+  it('meldet Fehler des Flows nur mit Status, ohne Adresse und Schluessel', async () => {
+    const r = await frage('kaputt');
+    expect(r.status).toBe(502);
+    const text = await r.text();
+    expect(JSON.parse(text)).toEqual({ fehler: 'flow', status: 500 });
+    expect(text).not.toContain('GEHEIM');
+    const leer = await frage('leer');
+    expect(leer.status).toBe(502);
+    expect(await leer.json()).toEqual({ fehler: 'flow_antwort' });
+  });
+
+  it('bietet weder Modellverzeichnis noch n8n an und schuetzt die Schnittstelle wie sonst', async () => {
+    expect((await fetch(`${F}/api/modelle`)).status).toBe(404);
+    expect((await post(F, '/api/n8n', { art: 'prozess', inhalt: {} })).status).toBe(403);
+    anfragen.length = 0;
+    expect((await post(F, '/api/chat', { nachrichten: [{ role: 'user', content: 'x' }] }, { Origin: 'https://boese.example' })).status).toBe(403);
+    expect(anfragen).toHaveLength(0);
+  });
+
+  it('gibt nach der eingestellten Wartezeit auf', async () => {
+    const pfad = konfigDatei({ modus: 'flow', flow: { adresse } });
+    // Eigener Prozess, weil die Wartezeit beim Start aus der Umgebung gelesen wird
+    const port = 4796;
+    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: pfad, WERKBANK_FLOW_ZEIT: '300' } });
+    try {
+      await new Promise<void>((ok, nein) => {
+        let aus = '';
+        kind.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok(); });
+        setTimeout(() => nein(new Error(`Server startet nicht: ${aus}`)), 8000);
+      });
+      const r = await post(`http://127.0.0.1:${port}`, '/api/chat', { nachrichten: [{ role: 'user', content: 'traege' }] });
+      expect(r.status).toBe(502);
+      expect(await r.json()).toMatchObject({ fehler: 'flow_zeit' });
+    } finally { kind.kill(); }
+  });
+});

@@ -39,6 +39,7 @@ Aus EviDoc übernommen: Start per Doppelklick, Betrieb ohne und mit Modell, Open
 | S6 Modus und Assistent (Home) | Betriebsart über `werkbank.config.json`, im Kopf und in der Fußzeile angezeigt; Modellanbindung über den Node-Server (OpenAI-Format: Ollama, LM Studio, OpenRouter); Assistent mit den Anweisungen, Skills und Formaten des Agenten; Korrekturrunde bei Prüffehlern | Gegen ein Stellvertreter-Modell: Rückfrage, fehlerhaftes Ergebnis, Korrektur, gültiges Ergebnis im Modell; Analyse; Unterlage; Schlüssel nie im Browser | erledigt, mit keinem echten Modell erprobt |
 | S7 Orientierung und Lesbarkeit | Seitenleiste in vier Gruppen mit Symbolen, Startseite, Titelzeile, Werkzeuge im Diagramm (Suche, Pfad, Karte, Zoom, Vollbild, Tasten), Tafel unter dem Diagramm, Import & Export mit Einfügen, SVG, PNG, Steckbrief; Modellierungsregeln mit Qualitätsurteil | `check.sh` grün gegen beide Server | erledigt |
 | S8 Schnittstellen und Auslieferung | Lokale HTTP-Schnittstelle, MCP-Server, n8n (Home); Paket mit `dist/`, Servern, Kurzanleitung | Paket startet an einem fremden Ort ohne `node_modules` mit Node.js und mit Python; MCP antwortet | erledigt, `start.bat` nicht auf Windows erprobt |
+| S9 Enterprise mit Assistent | Kopierweg zum Copilot-Agenten (Auftrag kopieren, Antwort einfügen, prüfen, übernehmen, Korrekturauftrag); Betriebsart `flow` über einen Power-Automate-Flow mit AI Builder; Kanalwahl mit Anzeige des aktiven Kanals | Kopierweg im Browser auf beiden Servern; Flow gegen einen Stellvertreter: Anfrage, Antwort, Fehler, Wartezeit, kein Schlüssel im Browser oder Protokoll | erledigt, nicht in Power Platform erprobt |
 
 ## Modus
 
@@ -118,6 +119,15 @@ Die übrigen Punkte des Prüfauftrags (Bericht über gescheiterte Angriffe, Lüc
 - Eine auf einen anderen Rechner kopierte Konfiguration schaltet dort nichts frei; die App nennt den Grund unter „Sprachmodell“.
 - Geprüft: Tests, Beißprobe (Prüfung ausgeschaltet: drei Tests rot) und ein Durchlauf am Zip unter Linux (installieren, Enterprise, home-einrichten, Home, fremder Rechnername, erneute Installation). Nicht geprüft: die `.bat`-Dateien unter Windows und der Doppelklick unter macOS (Gatekeeper).
 - Grenze: Der Rechnername ist eine Sicherung gegen versehentliches Kopieren, kein Schutz gegen jemanden, der die Datei absichtlich anpasst.
+
+## Enterprise mit Assistent (0.9.0)
+
+- **Kopierweg:** immer verfügbar, auch ohne Node.js. `copilotAuftrag` baut den Auftrag (Weg A bis D des Agenten, Anliegen, Prozess als `prozess-json/1`); der Agent braucht dafür keinen neuen Arbeitsweg, „Weg D: Ergebnis ändern“ gab es schon. Die Antwort läuft durch dieselbe Prüfung wie im Home-Setup und ist rückgängig zu machen.
+- **Flow:** Der Server ruft den Flow auf (`anweisung`, `gespraech`, `frage`, `nachrichten`) und reicht die Antwort im gewohnten Stromformat an den Browser, der dadurch unverändert bleibt. Ein Cloud-Flow kann die Werkbank auf `127.0.0.1` nicht erreichen; das ist auch nicht nötig, weil die Antwort auf derselben Verbindung zurückkommt.
+- **Geänderte Zusage:** „Enterprise sendet nichts“ gilt weiter für die Vorgabe. Mit `"modus": "flow"` gehen Inhalte an den Flow im eigenen Mandanten; Kopf, Fußzeile und Assistent zeigen das an.
+- **Geänderter Sollstand der Oberfläche:** Ohne Sprachmodell zeigte der Assistent bisher nur eine Erklärung. Auf Daniels Auftrag („Weg 1 + Weg 3 umsetzen“) steht dort jetzt der Kopierweg. Die bestehenden Prüfungen dazu (kein Chatfeld ohne Modell, Hinweis auf den Agenten, Marke am Menüpunkt) gelten unverändert und sind grün; die Marke heißt jetzt „Copilot“ statt „Home“.
+- **Microsoft-Angaben** (Auslöser, „Jeder“ als Voraussetzung, 120 Sekunden, Aktion „Prompt ausführen“) stammen aus Microsoft Learn, Stand Dezember 2026. Nicht geprüft: ein echter Flow, Lizenz, DLP, Eingabegrenze und Antwortzeit des AI-Builder-Modells, Firmen-Proxy, der Ausdruck für die Antwort-Aktion.
+- **Offen:** Der Flow muss auf „Jeder“ stehen, weil die Werkbank kein Entra-ID-Token mitschickt. Eine Anmeldung mit Token wäre der sicherere Weg und ist nicht gebaut.
 
 ## Offene Punkte
 

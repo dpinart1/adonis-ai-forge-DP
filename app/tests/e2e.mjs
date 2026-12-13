@@ -524,6 +524,66 @@ try {
   pruefe(sichtbar, 'Schmale Ansicht: eingepasstes Diagramm folgt der Groessenaenderung nicht');
   await seite.screenshot({ path: join(ausgabe, `${art}-schmal.png`) });
 
+  // Kopierweg zum Copilot-Agenten: Auftrag kopieren, Antwort einfuegen, pruefen, uebernehmen; die Werkbank sendet dabei nichts
+  await seite.setViewportSize({ width: 1440, height: 900 });
+  await kontext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: basis });
+  await seite.goto(`${basis}/#assistent`);
+  await seite.reload();
+  await seite.waitForSelector('#kanal');
+  const ablage = () => seite.evaluate(() => navigator.clipboard.readText());
+  pruefe(await seite.isDisabled('#kanal button[data-wert="direkt"]') && await seite.getAttribute('#kanal button[data-wert="kopie"]', 'aria-pressed') === 'true'
+    && (await seite.textContent('#kanal-aktiv')).includes('Kopierweg'), 'Enterprise: aktiver Kanal ist nicht als Kopierweg ausgewiesen');
+  await seite.click('#weg button[data-wert="aendern"]');
+  pruefe(await seite.isDisabled('#kopie-kopieren') && (await seite.innerText('#assistent-inhalt')).includes('muss ein Prozess geladen sein'), 'Kopierweg: Aendern ohne geladenen Prozess wird angeboten');
+  await seite.click('#weg button[data-wert="aufnehmen"]');
+  pruefe(await seite.isEnabled('#kopie-kopieren') && (await seite.inputValue('#kopie-text')).startsWith('Arbeite nach Weg A') && !(await seite.inputValue('#kopie-text')).includes('```json'), 'Kopierweg: Auftrag zum Aufnehmen fehlt oder enthaelt einen Prozess');
+  const gutText = readFileSync(join(faelle2, 'wohngeld_beantragen.md'), 'utf8');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.click('#weg button[data-wert="aendern"]');
+  await seite.fill('#kopie-wunsch', 'Der Prozess heißt jetzt Wohngeld neu.');
+  const auftrag = await seite.inputValue('#kopie-text');
+  pruefe(auftrag.startsWith('Arbeite nach Weg D') && auftrag.includes('ÄNDERUNG:\nDer Prozess heißt jetzt Wohngeld neu.') && auftrag.includes('"name":"Wohngeld beantragen"') && auftrag.includes('"id":"k_antrag"'), 'Kopierweg: Auftrag enthaelt Weg, Aenderung oder Prozess nicht');
+  pruefe((await seite.textContent('#kopie-zeichen')).includes(String(auftrag.length)), 'Kopierweg: Zeichenzahl des Auftrags stimmt nicht');
+  await seite.click('#kopie-kopieren');
+  await seite.waitForFunction(() => document.getElementById('kopie-meldung').textContent.includes('Zwischenablage'));
+  pruefe(await ablage() === auftrag, 'Kopierweg: Zwischenablage enthaelt nicht den angezeigten Auftrag');
+  // Antwort ohne Ergebnis, dann fehlerhafte Antwort: nichts wird uebernommen, der Korrekturauftrag ist kopierbar
+  pruefe(await seite.isDisabled('#kopie-uebernehmen'), 'Kopierweg: Uebernehmen ohne Antwort moeglich');
+  await seite.fill('#kopie-antwort', 'Gern. Was genau soll sich ändern?');
+  await seite.click('#kopie-uebernehmen');
+  pruefe((await seite.innerText('#kopie-ergebnis')).includes('kein json-Block') && await seite.inputValue('#kopie-antwort') !== '', 'Kopierweg: Antwort ohne Ergebnis wird nicht erklaert oder geht verloren');
+  const kaputteAntwort = gutText.replace('"weiter": ["k_einreichen"]', '"weiter": ["gibt_es_nicht"]');
+  if (kaputteAntwort === gutText) throw new Error('Testvorlage passt nicht mehr zum Beispielprozess');
+  await seite.fill('#kopie-antwort', kaputteAntwort);
+  await seite.click('#kopie-uebernehmen');
+  await seite.waitForSelector('#kopie-korrektur');
+  pruefe((await seite.innerText('#kopie-ergebnis')).includes('gibt_es_nicht') && await seite.textContent('#prozessname') === 'Wohngeld beantragen', 'Kopierweg: fehlerhafte Antwort wird uebernommen oder nicht begruendet');
+  await seite.click('#kopie-korrektur');
+  await seite.waitForFunction(() => document.getElementById('kopie-meldung').textContent.includes('Korrekturauftrag'));
+  const korrektur = await ablage();
+  pruefe(korrektur.startsWith('PRÜFUNG:') && korrektur.includes('gibt_es_nicht') && !rohSchluessel.test(korrektur), 'Kopierweg: Korrekturauftrag fehlt in der Zwischenablage');
+  // Gueltige Antwort: uebernommen und rueckgaengig zu machen
+  await seite.fill('#kopie-antwort', gutText.replace('"name": "Wohngeld beantragen"', '"name": "Wohngeld neu"'));
+  await seite.click('#kopie-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld neu');
+  pruefe((await seite.innerText('#kopie-ergebnis')).includes('Wohngeld neu') && await seite.inputValue('#kopie-antwort') === '', 'Kopierweg: uebernommenes Ergebnis wird nicht bestaetigt');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  pruefe(await seite.isEnabled('#rueckgaengig'), 'Kopierweg: Uebernahme laesst sich nicht rueckgaengig machen');
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');
+  // Analyse ueber den Kopierweg
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.click('#weg button[data-wert="analysieren"]');
+  pruefe((await seite.inputValue('#kopie-text')).includes('analyse-json/1') && await seite.locator('#kopie-ergebnis *').count() === 0, 'Kopierweg: Analyseauftrag fehlt oder altes Ergebnis bleibt stehen');
+  await seite.fill('#kopie-antwort', readFileSync(join(faelle2, 'wohngeld_beantragen_analyse.md'), 'utf8'));
+  await seite.click('#kopie-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('kopie-ergebnis').textContent.includes('Analyse'));
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  pruefe(await seite.locator('#befundliste article').count() > 0, 'Kopierweg: eingefuegte Analyse erscheint nicht');
+  await seite.screenshot({ path: join(ausgabe, `${art}-kopierweg.png`) });
+
   pruefe(konsole.length === 0, `Konsolenfehler: ${konsole.slice(0, 3).join(' | ')}`);
   pruefe(fremd.length === 0, `Anfragen nach aussen: ${fremd.slice(0, 3).join(', ')}`);
 } finally {

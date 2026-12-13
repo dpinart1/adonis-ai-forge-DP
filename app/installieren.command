@@ -12,7 +12,7 @@ if [ "$quelle" != "$ziel" ]; then
   rm -rf "$ziel"; mkdir -p "$ziel"
   cp -R "$quelle"/. "$ziel"/
 fi
-chmod +x "$ziel/start.command" "$ziel/home-einrichten.command" "$ziel/installieren.command"
+chmod +x "$ziel/start.command" "$ziel/home-einrichten.command" "$ziel/flow-einrichten.command" "$ziel/installieren.command"
 schreibtisch="${WERKBANK_SCHREIBTISCH:-$HOME/Desktop}"
 if [ -d "$schreibtisch" ]; then
   printf '#!/usr/bin/env bash\nexec "%s/start.command"\n' "$ziel" > "$schreibtisch/BPMN-Werkbank.command"

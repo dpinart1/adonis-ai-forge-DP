@@ -22,11 +22,20 @@ Anderer Port: Umgebungsvariable `PORT` setzen, zum Beispiel `PORT=4781`.
 Mit Node.js stehen alle Funktionen bereit. Mit Python läuft die Werkbank als reine Anzeige- und Bearbeitungsanwendung:
 ohne Sprachmodell, ohne lokale Schnittstelle, ohne n8n.
 
-## Zwei Betriebsarten, automatisch erkannt
+## Betriebsarten, automatisch erkannt
 
 **Enterprise (Vorgabe auf jedem Rechner).** Die Werkbank baut keine Verbindung nach außen auf.
 Den Prozess beschreibst du mit dem Copilot-Agenten „Prozessanalyst“; seine Ausgabe öffnest du in der Werkbank
 (Datei öffnen oder Text einfügen).
+Der Assistent hilft dabei mit dem Kanal **„Über Copilot kopieren“**: Er baut den Auftrag für den Agenten, auch mit
+dem geladenen Prozess und deinem Änderungswunsch, und legt ihn in die Zwischenablage. Die Antwort des Agenten fügst
+du im Assistenten ein; die Werkbank prüft sie und übernimmt nur ein gültiges Ergebnis. Dabei sendet die Werkbank
+nichts.
+
+**Enterprise + Flow (wenn du einen Power-Automate-Flow mit AI Builder hast).** Einmal `flow-einrichten.bat` oder
+`flow-einrichten.command` ausführen und die Adresse des Flows eintragen. Der Assistent führt das Gespräch dann
+direkt über die Firmen-KI; Inhalte gehen dabei an den Flow. Aufbau des Flows: `FLOW.md`. Im Assistenten wählst du
+jederzeit zwischen „Power Automate“ und „Über Copilot kopieren“; die Zeile daneben zeigt, was aktiv ist.
 
 **Home (nur auf dem dafür eingerichteten Rechner).** Einmal `home-einrichten.bat` oder `home-einrichten.command`
 ausführen. Das legt die Konfiguration im Benutzerordner an (`~/.bpmn-werkbank/werkbank.config.json`) und trägt den

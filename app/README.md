@@ -2,9 +2,17 @@
 
 Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.8.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
+Stand: Version 0.9.0, Slices S1 bis S9, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
 
-## Zwei Betriebsarten
+## Betriebsarten und Kanäle
+
+Der Assistent hat zwei Kanäle; der Nutzer wählt oben auf der Seite, und die Zeile daneben nennt den aktiven:
+
+- **Über Copilot kopieren** (immer verfügbar, auch mit dem Python-Server): Die Werkbank baut den Auftrag für den Copilot-Agenten „Prozessanalyst“ (Arbeitsweg, Anliegen, geladener Prozess) und legt ihn in die Zwischenablage. Die Antwort des Agenten wird eingefügt, geprüft und nur gültig übernommen; bei Fehlern gibt es einen Korrekturauftrag zum Kopieren. Die Werkbank sendet dabei nichts.
+- **Direkt** (nur wenn eingerichtet): das Sprachmodell (Home) oder der Power-Automate-Flow (Betriebsart `flow`, „Enterprise + Flow“). Aufbau des Flows: [docs/FLOW.md](docs/FLOW.md).
+
+Die Betriebsart `flow` (`"modus": "flow"`, `"flow": { "adresse": "https://…" }`, angelegt durch `flow-einrichten`) ist wie Home an den Rechner gebunden. Der Server ruft den Flow auf und wartet auf dessen Antwort (höchstens 130 Sekunden, `WERKBANK_FLOW_ZEIT`); die Adresse mit ihrem Zugangsschlüssel bleibt im Server. Kein n8n und kein Modellverzeichnis in dieser Betriebsart.
+
 
 | | Enterprise (Vorgabe) | Home |
 |---|---|---|

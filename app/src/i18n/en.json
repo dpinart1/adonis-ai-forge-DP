@@ -21,7 +21,7 @@
     "sprachmodell": "Language model",
     "schnittstellen": "API & MCP",
     "n8n": "n8n",
-    "nur_home": "Home"
+    "ueber_copilot": "Copilot"
   },
   "zustand": {
     "fehler_titel": "That did not work"
@@ -372,7 +372,14 @@
     "einrichten": "How to set it up",
     "einrichten_text": "Run “home-einrichten” from the program folder once on this computer. It creates the configuration in your user folder (.bpmn-werkbank/werkbank.config.json) and issues it for this computer; on any other computer the workbench stays in enterprise mode. Enter address, model and, if needed, the key there and restart. Any OpenAI-compatible interface works, for example:",
     "einrichten_schluessel": "The key lives only in this file. It is never passed to the browser and does not belong in a repository. Addresses outside this computer must start with https.",
-    "einrichten_kontext": "The instructions for the model are long. For local models set a context length of at least 32,000 tokens (with Ollama for example via OLLAMA_CONTEXT_LENGTH), otherwise the model forgets its instructions."
+    "einrichten_kontext": "The instructions for the model are long. For local models set a context length of at least 32,000 tokens (with Ollama for example via OLLAMA_CONTEXT_LENGTH), otherwise the model forgets its instructions.",
+    "modus_flow": "Enterprise + Flow",
+    "modus_flow_text": "The workbench runs conversation and analysis through your company AI: it calls your Power Automate flow, which returns the model's answer. Content is sent to the flow.",
+    "flow": "Power Automate flow",
+    "flow_text": "The assistant sends instructions and conversation to this flow and waits for its answer. The connection always starts from the workbench; the flow does not need to reach this computer.",
+    "flow_schluessel": "part of the address, kept in the server",
+    "flow_ok": "The flow answered ({zeichen} characters).",
+    "einrichten_flow": "In a company without your own model: run \"flow-einrichten\" and enter the address of your Power Automate flow. FLOW.md in the program folder explains how to build the flow. Without a flow, the copy route to the Copilot agent remains."
   },
   "schnitt": {
     "api": "Local interface (HTTP)",
@@ -423,11 +430,6 @@
     "ansehen_prozess": "View model",
     "ansehen_analyse": "View analysis",
     "speichern": "Save as file",
-    "aus_titel": "The assistant needs a language model",
-    "aus_home": "The mode is Home, but no language model is configured.",
-    "aus_enterprise": "In the enterprise setup the Copilot agent “Prozessanalyst” leads the conversation. Open its result via Import & Export. In the home setup the workbench leads the conversation itself once a language model is configured.",
-    "zur_einrichtung": "Set up language model",
-    "zum_import": "Open result",
     "weg": "Working mode",
     "weg_aufnehmen": "Describe a process",
     "weg_unterlagen": "Evaluate documents",
@@ -438,7 +440,6 @@
     "platz_analysieren": "Say what the analysis should focus on, or start it right away.",
     "platz_aendern": "Describe the change, for example: “After the check, the query to the applicant is missing.”",
     "eingabe": "Message to the assistant",
-    "modell": "Model: {name} · {host}",
     "neu": "New conversation",
     "hilfe_aufnehmen": "The assistant guides you through scope, standard case, decisions and handovers, mirrors the flow back and builds the model from it.",
     "hilfe_unterlagen": "The assistant reads the documents, takes what is usable and asks specifically about the gaps.",
@@ -456,7 +457,37 @@
     "zu_gross": "The message with its documents is too large for one request and was not sent. Attach fewer or shorter documents.",
     "abgeschnitten": "The model cut the answer off at its length limit; the result is incomplete and was not applied. Choose a model with a larger output length or split the process.",
     "anhang_leer": "{name} contains no readable text. A scanned PDF consists of images only; that needs text recognition, which the workbench does not have.",
-    "anhang_unlesbar": "{name} cannot be read. The file is damaged, password-protected or has a different format than its extension says."
+    "anhang_unlesbar": "{name} cannot be read. The file is damaged, password-protected or has a different format than its extension says.",
+    "kanal": "Channel",
+    "kanal_aus": "Direct (not set up)",
+    "kanal_modell": "Language model",
+    "kanal_flow": "Power Automate",
+    "kanal_kopie": "Copy via Copilot",
+    "aktiv_kopie": "Active: copy route. The workbench sends nothing.",
+    "aktiv_flow": "Active: Power Automate flow · {host}",
+    "aktiv_modell_lokal": "Active: local model {name} · {host}",
+    "aktiv_modell_aussen": "Active: model {name} · {host}",
+    "kopie_schritt1": "1. Request for the Copilot agent",
+    "kopie_schritt2": "2. Paste the agent's answer",
+    "kopie_schritt2_text": "Copy the complete answer of the agent \"Prozessanalyst\" here. The workbench checks it and only accepts a valid result; \"Undo\" takes you back to the previous state.",
+    "kopie_hilfe_aufnehmen": "The Copilot agent \"Prozessanalyst\" leads the conversation. Copy the request, paste it into the agent and describe your process there.",
+    "kopie_hilfe_unterlagen": "Copy the request into the Copilot agent \"Prozessanalyst\" and upload your documents there. The agent evaluates them and asks follow-up questions.",
+    "kopie_hilfe_analysieren": "The request contains the loaded process. The Copilot agent \"Prozessanalyst\" assesses it and works out solutions with you.",
+    "kopie_hilfe_aendern": "Describe what is wrong. The request contains the loaded process and your change; the Copilot agent \"Prozessanalyst\" returns the corrected process.",
+    "kopie_wunsch": "Your request (optional)",
+    "kopie_wunsch_aendern": "What should be changed?",
+    "kopie_text": "Request for the agent",
+    "kopie_kopieren": "Copy for Copilot",
+    "kopie_zeichen": "{anzahl} characters",
+    "kopie_kopiert": "The request is on the clipboard. Paste it into the agent \"Prozessanalyst\".",
+    "kopie_korrektur_kopiert": "The correction request is on the clipboard. Paste it into the same conversation with the agent.",
+    "kopie_von_hand": "The clipboard is blocked. The text is selected; copy it with Ctrl+C (macOS: Cmd+C).",
+    "kopie_gross": "If Copilot rejects the text because of its length, export the process under Import & Export and upload the file in the agent.",
+    "kopie_antwort_platz": "The agent's answer with the json block",
+    "kopie_uebernehmen": "Check and accept",
+    "kopie_kein_json": "The answer contains no json block. Ask the agent to output the result and paste the complete answer.",
+    "kopie_fehler": "The answer does not pass the check and was not accepted:",
+    "kopie_korrektur": "Copy correction request"
   },
   "start": {
     "titel": "Five steps from a described flow to a checked model",
@@ -476,7 +507,8 @@
     "s5": "Hand over",
     "s5_text": "Export BPMN 2.0 for the modelling tool, the process profile, the picture or the report.",
     "tasten": "Keys in the model",
-    "tasten_text": "+ and − zoom, 0 fits the diagram, 1 shows actual size, / jumps to the search, Enter goes to the next match, Esc clears the search."
+    "tasten_text": "+ and − zoom, 0 fits the diagram, 1 shows actual size, / jumps to the search, Enter goes to the next match, Esc clears the search.",
+    "copilot": "Request for Copilot"
   },
   "daten": {
     "speichern": "Save",

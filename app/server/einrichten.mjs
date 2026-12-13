@@ -1,19 +1,30 @@
 #!/usr/bin/env node
-// Richtet die Betriebsart home fuer DIESEN Rechner ein: legt die Konfiguration im Benutzerordner an und traegt den
-// Rechnernamen ein. Ueberschreibt nichts. Auf einem Rechner ohne diese Datei bleibt die Werkbank in der Betriebsart enterprise.
+// Richtet fuer DIESEN Rechner eine Betriebsart mit Sprachmodell ein: legt die Konfiguration im Benutzerordner an und
+// traegt den Rechnernamen ein. Ueberschreibt nichts. Ohne diese Datei bleibt die Werkbank in der Betriebsart enterprise.
+//   node server/einrichten.mjs         -> home: eigenes Modell (lokal oder OpenRouter)
+//   node server/einrichten.mjs flow    -> flow: Firmen-KI ueber einen Power-Automate-Flow
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { KONFIG_BENUTZER, rechnerName } from './server.mjs';
 
+const art = process.argv[2] === 'flow' ? 'flow' : 'home';
 const ziel = process.env.WERKBANK_CONFIG ?? KONFIG_BENUTZER;
 if (existsSync(ziel)) {
   console.log(`Es gibt schon eine Konfiguration, sie bleibt unveraendert:\n  ${ziel}`);
+  console.log(`Fuer die Betriebsart ${art} dort "modus": "${art}" eintragen (Vorlage: werkbank.config.beispiel.json).`);
 } else {
   mkdirSync(dirname(ziel), { recursive: true });
-  const inhalt = { modus: 'home', rechner: rechnerName(), modell: { adresse: 'http://127.0.0.1:11434/v1', name: '', schluessel: '' }, n8n: { webhook: '' } };
+  const inhalt = art === 'flow'
+    ? { modus: 'flow', rechner: rechnerName(), flow: { adresse: '' } }
+    : { modus: 'home', rechner: rechnerName(), modell: { adresse: 'http://127.0.0.1:11434/v1', name: '', schluessel: '' }, n8n: { webhook: '' } };
   writeFileSync(ziel, `${JSON.stringify(inhalt, null, 2)}\n`, { mode: 0o600 });
-  console.log(`Betriebsart home eingerichtet fuer den Rechner "${inhalt.rechner}":\n  ${ziel}`);
-  console.log('Vorgabe ist ein lokales Modell ueber Ollama. Fuer OpenRouter in der Datei eintragen:');
-  console.log('  "adresse": "https://openrouter.ai/api/v1", "name": "<anbieter/modell>", "schluessel": "<dein Schluessel>"');
+  console.log(`Betriebsart ${art} eingerichtet fuer den Rechner "${inhalt.rechner}":\n  ${ziel}`);
+  if (art === 'flow') {
+    console.log('Trage bei "adresse" die Adresse des Flows ein (Ausloeser "Beim Empfang einer HTTP-Anforderung", beginnt mit https).');
+    console.log('Die Adresse enthaelt den Zugangsschluessel des Flows: nicht weitergeben. Aufbau des Flows: FLOW.md');
+  } else {
+    console.log('Vorgabe ist ein lokales Modell ueber Ollama. Fuer OpenRouter in der Datei eintragen:');
+    console.log('  "adresse": "https://openrouter.ai/api/v1", "name": "<anbieter/modell>", "schluessel": "<dein Schluessel>"');
+  }
 }
 console.log('Danach die Werkbank neu starten.');

@@ -46,6 +46,25 @@ export function systemanweisung(weg: Weg, prozess: Prozess | null): string {
   ].join('\n\n---\n\n');
 }
 
+const WEG_AGENT: Record<Weg, string> = {
+  aufnehmen: 'Weg A (Prozess im Gespräch aufnehmen)', unterlagen: 'Weg B (Unterlagen auswerten)',
+  analysieren: 'Weg C (Prozess analysieren)', aendern: 'Weg D (Ergebnis ändern)',
+};
+/** Kopierweg: fertiger Auftrag fuer den Copilot-Agenten "Prozessanalyst". Die Werkbank sendet nichts; der Nutzer uebertraegt den Text selbst. */
+export function copilotAuftrag(weg: Weg, wunsch: string, prozess: Prozess | null): string {
+  const mitProzess = (weg === 'analysieren' || weg === 'aendern') && prozess;
+  return [
+    `Arbeite nach ${WEG_AGENT[weg]}.`,
+    ...(wunsch.trim() ? [`${weg === 'aendern' ? 'ÄNDERUNG' : 'ANLIEGEN'}:\n${wunsch.trim()}`] : []),
+    ...(mitProzess ? [`GELADENER PROZESS (prozess-json/1):\n\`\`\`json\n${JSON.stringify(alsRoh(prozess))}\n\`\`\``] : []),
+    ...(weg === 'aendern' ? ['Ändere nur die genannten Stellen. Behalte alle übrigen ids und Texte unverändert.'] : []),
+    `Gib das Ergebnis am Ende mit dem Skill ergebnis-ausgeben als vollständige Datei aus: Markdown mit genau einem json-Block (${weg === 'analysieren' ? 'analyse-json/1' : 'prozess-json/1'}). Ich füge sie in die BPMN-Werkbank ein, die sie prüft.`,
+  ].join('\n\n');
+}
+/** Rueckmeldung an Modell oder Agent, wenn eine Ausgabe die Pruefung nicht besteht. */
+export const pruefAuftrag = (zeilen: string[]): string =>
+  `PRÜFUNG: Die Ausgabe besteht die Prüfung der Werkbank nicht.\n${zeilen.map((z) => `- ${z}`).join('\n')}\nGib das vollständige Ergebnis korrigiert erneut aus.`;
+
 export type Urteil = { art: 'nichts' } | { art: 'ok'; was: 'prozess' | 'analyse'; name: string } | { art: 'fehler'; befunde: Befund[] };
 /** Prueft eine Antwort des Modells. Text ohne JSON-Block ist Gespraech und kein Ergebnis. */
 export function beurteile(antwort: string, ist: Prozess | null): Urteil {
@@ -126,6 +145,11 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   let korrekturen = 0;
   let anhang: { name: string; text: string }[] = [];
   let entwurf = '';
+  // Kanal: "direkt" = eingerichtetes Sprachmodell oder Flow, "kopie" = Auftrag und Antwort von Hand ueber den Copilot-Agenten.
+  // Gilt die Wahl des Nutzers; ohne Wahl der direkte Kanal, sobald einer eingerichtet ist (der Status kommt erst nach dem Start).
+  let kanalWahlNutzer: 'direkt' | 'kopie' | null = null;
+  let wunsch = '', kopieAntwort = '', kopieMeldung = '';
+  let kopieUrteil: Urteil | null = null;
 
   const rolle = (n: Nachricht) => ({ role: n.rolle, content: n.text });
   // Leere Antworten (Fehler, Abbruch) und verworfene Nachrichten gehen nicht erneut an das Modell.
@@ -173,7 +197,7 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
       antwort.befunde = urteil.befunde;
       if (korrekturen < MAX_KORREKTUREN) {
         korrekturen++;
-        await frage(`PRÜFUNG: Die Ausgabe besteht die Prüfung der Werkbank nicht.\n${urteil.befunde.map((b) => `- ${u.befundText(b)}`).join('\n')}\nGib das vollständige Ergebnis korrigiert erneut aus.`, 'pruefung');
+        await frage(pruefAuftrag(urteil.befunde.map((b) => u.befundText(b))), 'pruefung');
       } else { antwort.fehler = t('assistent.pruefung_gescheitert', { anzahl: MAX_KORREKTUREN }); korrekturen = 0; zeichne(); }
     } else zeichne();
   }
@@ -212,27 +236,96 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
     return h('div', { class: `nachricht ${n.rolle === 'user' ? 'nutzer' : 'modell'}` }, ...teile);
   }
 
+  async function kopiere(text: string): Promise<boolean> {
+    try { await navigator.clipboard.writeText(text); return true; } catch {
+      // Ohne Zugriff auf die Zwischenablage: Text markieren, damit Strg+C genuegt.
+      const feld = ziel.querySelector<HTMLTextAreaElement>('#kopie-text');
+      if (feld) { feld.value = text; feld.focus(); feld.select(); }
+      try { return document.execCommand('copy'); } catch { return false; }
+    }
+  }
+  async function uebernimmKopie(): Promise<void> {
+    const text = kopieAntwort;
+    kopieUrteil = beurteile(text, u.prozess());
+    kopieMeldung = '';
+    if (kopieUrteil.art === 'ok') { kopieAntwort = ''; await u.uebernimm(`${kopieUrteil.name}${kopieUrteil.was === 'analyse' ? '_analyse' : ''}.md`, text); }
+    zeichne();
+  }
+
+  /** Kopierweg: Schritt 1 Auftrag kopieren, Schritt 2 Antwort einfuegen und pruefen lassen. */
+  function zeichneKopie(kopf: HTMLElement, p: Prozess | null, brauchtProzess: boolean): void {
+    const auftrag = copilotAuftrag(weg, wunsch, p);
+    const feld = (id: string, wert: string, rest: Record<string, unknown>) => { const f = h('textarea', { class: 'eingabe', id, ...rest }); f.value = wert; return f; };
+    const text = feld('kopie-text', auftrag, { rows: '6', readonly: true, 'aria-label': t('assistent.kopie_text') });
+    const zeichen = h('span', { class: 'gedaempft klein', id: 'kopie-zeichen' }, t('assistent.kopie_zeichen', { anzahl: auftrag.length }));
+    const kopieren = h('button', { class: 'knopf knopf-haupt', type: 'button', id: 'kopie-kopieren', onclick: async () => {
+      const ok = await kopiere(copilotAuftrag(weg, wunsch, u.prozess()));
+      kopieMeldung = t(ok ? 'assistent.kopie_kopiert' : 'assistent.kopie_von_hand');
+      const m = ziel.querySelector('#kopie-meldung'); if (m) m.textContent = kopieMeldung;
+    } }, t('assistent.kopie_kopieren'));
+    kopieren.disabled = brauchtProzess;
+    const uebernehmen = h('button', { class: 'knopf knopf-haupt', type: 'button', id: 'kopie-uebernehmen', onclick: () => void uebernimmKopie() }, t('assistent.kopie_uebernehmen'));
+    uebernehmen.disabled = !kopieAntwort.trim();
+    const k = kopieUrteil;
+    const ergebnis = h('div', { id: 'kopie-ergebnis', 'aria-live': 'polite' });
+    if (k?.art === 'ok') ergebnis.append(h('div', { class: 'ergebnis' }, h('strong', {}, t(`assistent.ergebnis_${k.was}`, { name: k.name })),
+      h('button', { class: 'knopf klein-knopf', type: 'button', onclick: () => u.zurSeite(k.was === 'analyse' ? 'analyse' : 'modell') }, t(`assistent.ansehen_${k.was}`))));
+    else if (k?.art === 'nichts') ergebnis.append(h('p', { class: 'fehlertext' }, t('assistent.kopie_kein_json')));
+    else if (k?.art === 'fehler') {
+      const zeilen = k.befunde.map((b) => u.befundText(b));
+      ergebnis.append(h('p', { class: 'fehlertext' }, t('assistent.kopie_fehler')), h('ul', { class: 'befunde fehlerliste' }, ...zeilen.map((z) => h('li', {}, z))),
+        h('div', { class: 'gruppe' }, h('button', { class: 'knopf', type: 'button', id: 'kopie-korrektur', onclick: async () => {
+          const ok = await kopiere(pruefAuftrag(zeilen));
+          kopieMeldung = t(ok ? 'assistent.kopie_korrektur_kopiert' : 'assistent.kopie_von_hand');
+          const m = ziel.querySelector('#kopie-meldung'); if (m) m.textContent = kopieMeldung;
+        } }, t('assistent.kopie_korrektur'))));
+    }
+    ziel.replaceChildren(kopf,
+      h('div', { class: 'kachel' }, h('h2', {}, t('assistent.kopie_schritt1')), h('p', { class: 'gedaempft' }, t(`assistent.kopie_hilfe_${weg}`)),
+        brauchtProzess ? h('p', { class: 'fehlertext' }, t('assistent.braucht_prozess')) : null,
+        p && (weg === 'analysieren' || weg === 'aendern') ? h('p', {}, t('assistent.geladen', { name: p.name })) : null,
+        h('label', { class: 'feld' }, h('span', {}, t(weg === 'aendern' ? 'assistent.kopie_wunsch_aendern' : 'assistent.kopie_wunsch')),
+          feld('kopie-wunsch', wunsch, { rows: '3', placeholder: t(`assistent.platz_${weg}`), oninput: (ev: Event) => {
+            wunsch = (ev.target as HTMLTextAreaElement).value;
+            const neu = copilotAuftrag(weg, wunsch, u.prozess());
+            text.value = neu; zeichen.textContent = t('assistent.kopie_zeichen', { anzahl: neu.length });
+          } })),
+        text, h('div', { class: 'gruppe' }, kopieren, zeichen),
+        h('p', { id: 'kopie-meldung', 'aria-live': 'polite' }, kopieMeldung), h('p', { class: 'gedaempft klein' }, t('assistent.kopie_gross'))),
+      h('div', { class: 'kachel' }, h('h2', {}, t('assistent.kopie_schritt2')), h('p', { class: 'gedaempft' }, t('assistent.kopie_schritt2_text')),
+        feld('kopie-antwort', kopieAntwort, { rows: '6', 'aria-label': t('assistent.kopie_schritt2'), placeholder: t('assistent.kopie_antwort_platz'),
+          oninput: (ev: Event) => { kopieAntwort = (ev.target as HTMLTextAreaElement).value; uebernehmen.disabled = !kopieAntwort.trim(); } }),
+        h('div', { class: 'gruppe' }, uebernehmen), ergebnis));
+  }
+
   function zeichne(): void {
     const s = u.status();
-    if (!s.modell) {
-      ziel.replaceChildren(h('div', { class: 'kachel' }, h('h2', {}, t('assistent.aus_titel')),
-        h('p', {}, t(s.modus === 'home' ? 'assistent.aus_home' : 'assistent.aus_enterprise')),
-        h('div', { class: 'gruppe' }, h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => u.zurSeite('sprachmodell') }, t('assistent.zur_einrichtung')),
-          h('button', { class: 'knopf', type: 'button', onclick: () => u.zurSeite('daten') }, t('assistent.zum_import')))));
-      return;
-    }
+    const kanal: 'direkt' | 'kopie' = s.modell ? kanalWahlNutzer ?? 'direkt' : 'kopie';
     const p = u.prozess();
     const brauchtProzess = (weg === 'analysieren' || weg === 'aendern') && !p;
+    const direktName = !s.modell ? t('assistent.kanal_aus') : s.modell.art === 'flow' ? t('assistent.kanal_flow') : t('assistent.kanal_modell');
+    const kanalWahl = h('div', { class: 'schalter', role: 'group', id: 'kanal', 'aria-label': t('assistent.kanal') },
+      ...(['direkt', 'kopie'] as const).map((k) => {
+        const b = h('button', { type: 'button', 'data-wert': k, 'aria-pressed': String(k === kanal), onclick: () => { if (!laeuft) { kanalWahlNutzer = k; kopieMeldung = ''; zeichne(); } } }, k === 'direkt' ? direktName : t('assistent.kanal_kopie'));
+        b.disabled = k === 'direkt' && !s.modell;
+        return b;
+      }));
+    const aktiv = kanal === 'kopie' || !s.modell ? t('assistent.aktiv_kopie')
+      : s.modell.art === 'flow' ? t('assistent.aktiv_flow', { host: s.modell.host })
+      : t(s.modell.extern ? 'assistent.aktiv_modell_aussen' : 'assistent.aktiv_modell_lokal', { name: gewaehltesModell() || s.modell.name || '–', host: s.modell.host });
     const wahl = h('div', { class: 'schalter', role: 'group', id: 'weg', 'aria-label': t('assistent.weg') },
-      ...WEGE.map((w) => h('button', { type: 'button', 'data-wert': w, 'aria-pressed': String(w === weg), onclick: () => { if (!laeuft) { weg = w; zeichne(); } } }, t(`assistent.weg_${w}`))));
+      ...WEGE.map((w) => h('button', { type: 'button', 'data-wert': w, 'aria-pressed': String(w === weg), onclick: () => { if (!laeuft) { weg = w; kopieUrteil = null; kopieMeldung = ''; zeichne(); } } }, t(`assistent.weg_${w}`))));
     const eingabe = h('textarea', { class: 'eingabe', id: 'chat-eingabe', rows: '3', placeholder: t(`assistent.platz_${weg}`), 'aria-label': t('assistent.eingabe'),
       oninput: (ev: Event) => { entwurf = (ev.target as HTMLTextAreaElement).value; },
       onkeydown: (ev: Event) => { const k = ev as KeyboardEvent; if (k.key === 'Enter' && !k.shiftKey) { k.preventDefault(); sende(); } } });
     eingabe.value = entwurf; eingabe.disabled = laeuft || brauchtProzess;
     const datei = h('input', { type: 'file', multiple: true, hidden: true, accept: ENDUNGEN.map((e) => `.${e}`).join(','), onchange: (ev: Event) => { const f = ev.target as HTMLInputElement; void haengeAn(f.files); f.value = ''; } });
     const knopf = (id: string, text: string, tu: () => void, klasse = 'knopf', aus = false) => { const k = h('button', { class: klasse, id, type: 'button', onclick: tu }, text); k.disabled = aus; return k; };
+    const kanalZeile = h('div', { class: 'werkzeug' }, kanalWahl, h('span', { class: `modus ${kanal === 'kopie' ? 'enterprise' : s.modus}`, id: 'kanal-aktiv' }, aktiv));
+    if (kanal === 'kopie' || !s.modell) { zeichneKopie(h('div', {}, kanalZeile, h('div', { class: 'werkzeug' }, wahl)), p, brauchtProzess); return; }
     ziel.replaceChildren(
-      h('div', { class: 'werkzeug' }, wahl, h('span', { class: 'gedaempft klein' }, t('assistent.modell', { name: gewaehltesModell() || s.modell.name || '–', host: s.modell.host })), h('span', { class: 'fuell' }),
+      kanalZeile,
+      h('div', { class: 'werkzeug' }, wahl, h('span', { class: 'fuell' }),
         knopf('chat-neu', t('assistent.neu'), () => { if (!laeuft) { verlauf = []; korrekturen = 0; zeichne(); } }, 'knopf', laeuft || !verlauf.length)),
       ...(s.modell.extern ? [aussenHinweis(s.modell.host)] : []),
       h('div', { class: 'kachel chat', id: 'chat-verlauf', 'aria-live': 'polite' },
@@ -251,5 +344,5 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
     const protokoll = ziel.querySelector<HTMLElement>('#chat-verlauf');
     if (protokoll) protokoll.scrollTop = protokoll.scrollHeight;
   }
-  return { zeichne, setzeWeg: (w) => { if (!laeuft) { weg = w; zeichne(); } } };
+  return { zeichne, setzeWeg: (w) => { if (!laeuft) { weg = w; kopieUrteil = null; zeichne(); } } };
 }

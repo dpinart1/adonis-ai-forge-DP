@@ -620,7 +620,8 @@ function zeichneModus(): void {
   nach('fuss-text').classList.toggle('warn', !!status.modell?.extern);
   const marke = nach('marke-assistent');
   marke.hidden = !!status.modell;
-  marke.textContent = t('menue.nur_home');
+  // Ohne Sprachmodell arbeitet der Assistent ueber den Kopierweg zum Copilot-Agenten.
+  marke.textContent = t('menue.ueber_copilot');
 }
 function zeichneVerbindungen(): void {
   zeichneSprachmodell(nach('sprachmodell-inhalt'), status, () => { zeichneVerbindungen(); assistent.zeichne(); });
@@ -643,7 +644,8 @@ function zeichneStart(): void {
     h('div', { class: 'kachel' }, h('h2', {}, t('start.titel')), h('p', {}, t('start.text')),
       h('p', { class: 'gedaempft' }, h('span', { class: `modus ${status.modus}` }, t(`verbindung.modus_${status.modus}`)), ' ', t(`verbindung.modus_${status.modus}_text`))),
     schritt(1, 'assistent', t('start.s1'), t(home ? 'start.s1_home' : 'start.s1_enterprise'),
-      home ? knopf(t('menue.assistent'), () => zeigeSeite('assistent'), true) : knopf(t('start.einrichtung'), () => zeigeSeite('sprachmodell'))),
+      home ? knopf(t('menue.assistent'), () => zeigeSeite('assistent'), true) : knopf(t('start.copilot'), () => zeigeSeite('assistent')),
+      ...(home ? [] : [knopf(t('start.einrichtung'), () => zeigeSeite('sprachmodell'))])),
     schritt(2, 'daten', t('start.s2'), t('start.s2_text'), knopf(t('modell.oeffnen'), () => dateiFeld.click(), !home), knopf(t('modell.beispiel'), ladeBeispiel), knopf(t('start.einfuegen'), () => zeigeSeite('daten'))),
     schritt(3, 'modell', t('start.s3'), t('start.s3_text'), knopf(t('menue.modell'), () => zeigeSeite('modell'))),
     schritt(4, 'analyse', t('start.s4'), t(home ? 'start.s4_home' : 'start.s4_enterprise'), knopf(t('menue.analyse'), () => zeigeSeite('analyse'))),

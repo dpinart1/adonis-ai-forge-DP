@@ -4,8 +4,8 @@ import { h } from './dom';
 import { t } from './i18n';
 
 export interface Status {
-  modus: 'enterprise' | 'home'; server: string; api: boolean; konfigFehler: string[];
-  modell: { host: string; name: string; extern: boolean; schluessel: boolean } | null;
+  modus: 'enterprise' | 'home' | 'flow'; server: string; api: boolean; konfigFehler: string[];
+  modell: { art: 'openai' | 'flow'; host: string; name: string; extern: boolean; schluessel: boolean } | null;
   n8n: { host: string; extern: boolean } | null;
 }
 export const OHNE: Status = { modus: 'enterprise', server: '', api: false, konfigFehler: [], modell: null, n8n: null };
@@ -15,7 +15,8 @@ export async function ladeStatus(): Promise<Status> {
     const r = await fetch('api/status');
     if (!r.ok) return OHNE;
     const s = await r.json() as Partial<Status>;
-    return { ...OHNE, ...s, modus: s.modus === 'home' ? 'home' : 'enterprise', konfigFehler: Array.isArray(s.konfigFehler) ? s.konfigFehler.map(String) : [] };
+    const m = s.modell ? { ...s.modell, art: s.modell.art === 'flow' ? 'flow' as const : 'openai' as const } : null;
+    return { ...OHNE, ...s, modell: m, modus: s.modus === 'home' || s.modus === 'flow' ? s.modus : 'enterprise', konfigFehler: Array.isArray(s.konfigFehler) ? s.konfigFehler.map(String) : [] };
   } catch { return OHNE; }
 }
 
@@ -33,6 +34,7 @@ export const aussenHinweis = (host: string): HTMLElement => h('div', { class: 'k
 const BEISPIELE: [string, string][] = [
   ['Ollama', '{\n  "modus": "home",\n  "modell": { "adresse": "http://127.0.0.1:11434/v1", "name": "" }\n}'],
   ['LM Studio', '{\n  "modus": "home",\n  "modell": { "adresse": "http://127.0.0.1:1234/v1", "name": "" }\n}'],
+  ['Power Automate (Enterprise)', '{\n  "modus": "flow",\n  "flow": { "adresse": "https://…/workflows/…/triggers/manual/paths/invoke?…&sig=…" }\n}'],
   ['OpenRouter', '{\n  "modus": "home",\n  "modell": { "adresse": "https://openrouter.ai/api/v1", "name": "anbieter/modell", "schluessel": "sk-or-..." }\n}'],
 ];
 
@@ -42,7 +44,24 @@ export function zeichneSprachmodell(ziel: HTMLElement, s: Status, neu: () => voi
     h('p', {}, h('span', { class: `modus ${s.modus}` }, t(`verbindung.modus_${s.modus}`)), ' ', t(`verbindung.modus_${s.modus}_text`)),
     s.server === 'python' ? absatz(t('verbindung.python'), 'gedaempft') : null));
   if (s.konfigFehler.length) teile.push(h('div', { class: 'kachel hinweise' }, h('strong', {}, t('verbindung.konfig_fehler')), h('ul', { class: 'befunde' }, ...s.konfigFehler.map((f) => h('li', {}, f)))));
-  if (s.modell) {
+  if (s.modell?.art === 'flow') {
+    const m = s.modell;
+    const ergebnis = h('div', { id: 'modell-test', 'aria-live': 'polite' });
+    // Der Test ist eine echte, kleine Anfrage an den Flow (verbraucht dort einen Lauf).
+    const teste = async () => {
+      ergebnis.replaceChildren(absatz(t('verbindung.teste'), 'gedaempft'));
+      try {
+        const r = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nachrichten: [{ role: 'system', content: 'Verbindungstest der BPMN-Werkbank.' }, { role: 'user', content: 'Antworte nur mit dem Wort OK.' }] }) });
+        if (!r.ok) { const d = await r.json().catch(() => ({})) as { fehler?: string; status?: number; text?: string }; ergebnis.replaceChildren(absatz(t('verbindung.test_fehler', { grund: [d.fehler, d.status, d.text].filter(Boolean).join(' ') }), 'fehlertext')); return; }
+        const text = await r.text();
+        ergebnis.replaceChildren(absatz(t('verbindung.flow_ok', { zeichen: text.length })));
+      } catch { ergebnis.replaceChildren(absatz(t('verbindung.test_fehler', { grund: '' }), 'fehlertext')); }
+    };
+    teile.push(karte(t('verbindung.flow'), absatz(t('verbindung.flow_text')),
+      h('dl', { class: 'eckdaten' }, paar(t('verbindung.adresse'), m.host), paar(t('verbindung.schluessel'), t('verbindung.flow_schluessel'))),
+      h('div', { class: 'gruppe' }, h('button', { class: 'knopf knopf-haupt', type: 'button', id: 'modell-testen', onclick: () => void teste() }, t('verbindung.testen'))), ergebnis));
+    teile.push(aussenHinweis(m.host));
+  } else if (s.modell) {
     const m = s.modell;
     const ergebnis = h('div', { id: 'modell-test', 'aria-live': 'polite' });
     const teste = async () => {
@@ -64,7 +83,7 @@ export function zeichneSprachmodell(ziel: HTMLElement, s: Status, neu: () => voi
       h('div', { class: 'gruppe' }, h('button', { class: 'knopf knopf-haupt', type: 'button', id: 'modell-testen', onclick: () => void teste() }, t('verbindung.testen'))), ergebnis));
     if (m.extern) teile.push(aussenHinweis(m.host));
   }
-  teile.push(karte(t('verbindung.einrichten'), absatz(t('verbindung.einrichten_text')),
+  teile.push(karte(t('verbindung.einrichten'), absatz(t('verbindung.einrichten_text')), absatz(t('verbindung.einrichten_flow')),
     ...BEISPIELE.flatMap(([name, text]) => [h('h3', {}, name), code(text)]),
     absatz(t('verbindung.einrichten_schluessel'), 'gedaempft'), absatz(t('verbindung.einrichten_kontext'), 'gedaempft')));
   ziel.replaceChildren(...teile);

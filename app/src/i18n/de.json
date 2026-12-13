@@ -21,7 +21,7 @@
     "sprachmodell": "Sprachmodell",
     "schnittstellen": "API & MCP",
     "n8n": "n8n",
-    "nur_home": "Home"
+    "ueber_copilot": "Copilot"
   },
   "zustand": {
     "fehler_titel": "Das hat nicht geklappt"
@@ -372,7 +372,14 @@
     "einrichten": "So richtest du es ein",
     "einrichten_text": "Führe auf diesem Rechner einmal „home-einrichten“ aus dem Programmordner aus. Das legt die Konfiguration im Benutzerordner an (.bpmn-werkbank/werkbank.config.json) und stellt sie für diesen Rechner aus; auf jedem anderen Rechner bleibt die Werkbank im Enterprise-Modus. Trage dort Adresse, Modell und gegebenenfalls den Schlüssel ein und starte neu. Jede Schnittstelle im OpenAI-Format funktioniert, zum Beispiel:",
     "einrichten_schluessel": "Der Schlüssel steht nur in dieser Datei. Er wird nie an den Browser gegeben und gehört nicht in ein Repository. Adressen außerhalb dieses Rechners müssen mit https beginnen.",
-    "einrichten_kontext": "Die Anweisungen an das Modell sind lang. Stelle bei lokalen Modellen eine Kontextlänge von mindestens 32.000 Token ein (bei Ollama zum Beispiel über OLLAMA_CONTEXT_LENGTH), sonst vergisst das Modell seine Vorgaben."
+    "einrichten_kontext": "Die Anweisungen an das Modell sind lang. Stelle bei lokalen Modellen eine Kontextlänge von mindestens 32.000 Token ein (bei Ollama zum Beispiel über OLLAMA_CONTEXT_LENGTH), sonst vergisst das Modell seine Vorgaben.",
+    "modus_flow": "Enterprise + Flow",
+    "modus_flow_text": "Die Werkbank führt Gespräch und Analyse über die Firmen-KI: Sie ruft deinen Power-Automate-Flow auf, der die Antwort des Modells zurückgibt. Inhalte gehen dabei an den Flow.",
+    "flow": "Power-Automate-Flow",
+    "flow_text": "Der Assistent schickt Anweisung und Gespräch an diesen Flow und wartet auf seine Antwort. Die Verbindung geht immer von der Werkbank aus; der Flow muss diesen Rechner nicht erreichen.",
+    "flow_schluessel": "steckt in der Adresse und bleibt im Server",
+    "flow_ok": "Der Flow hat geantwortet ({zeichen} Zeichen).",
+    "einrichten_flow": "Im Unternehmen ohne eigenes Modell: „flow-einrichten“ ausführen und die Adresse deines Power-Automate-Flows eintragen. Wie der Flow aufgebaut wird, steht in FLOW.md im Programmordner. Ohne Flow bleibt der Kopierweg zum Copilot-Agenten."
   },
   "schnitt": {
     "api": "Lokale Schnittstelle (HTTP)",
@@ -423,11 +430,6 @@
     "ansehen_prozess": "Modell ansehen",
     "ansehen_analyse": "Analyse ansehen",
     "speichern": "Als Datei speichern",
-    "aus_titel": "Der Assistent braucht ein Sprachmodell",
-    "aus_home": "Die Betriebsart ist Home, aber es ist kein Sprachmodell eingerichtet.",
-    "aus_enterprise": "Im Enterprise-Setup führt der Copilot-Agent „Prozessanalyst“ das Gespräch. Öffne sein Ergebnis über Import & Export. Im Home-Setup übernimmt die Werkbank das Gespräch selbst, sobald ein Sprachmodell eingerichtet ist.",
-    "zur_einrichtung": "Sprachmodell einrichten",
-    "zum_import": "Ergebnis öffnen",
     "weg": "Arbeitsweg",
     "weg_aufnehmen": "Prozess erzählen",
     "weg_unterlagen": "Unterlagen auswerten",
@@ -438,7 +440,6 @@
     "platz_analysieren": "Schreibe, worauf die Analyse achten soll, oder starte sie direkt.",
     "platz_aendern": "Beschreibe die Änderung, zum Beispiel: „Nach der Prüfung fehlt die Rückfrage beim Antragsteller.“",
     "eingabe": "Nachricht an den Assistenten",
-    "modell": "Modell: {name} · {host}",
     "neu": "Neues Gespräch",
     "hilfe_aufnehmen": "Der Assistent führt dich durch Rahmen, Regelfall, Entscheidungen und Übergaben, spiegelt den Ablauf zurück und erstellt daraus das Modell.",
     "hilfe_unterlagen": "Der Assistent liest die Unterlagen, übernimmt, was verwertbar ist, und fragt gezielt nach den Lücken.",
@@ -456,7 +457,37 @@
     "zu_gross": "Die Nachricht ist mit ihren Unterlagen zu groß für eine Anfrage und wurde nicht gesendet. Hänge weniger oder kürzere Unterlagen an.",
     "abgeschnitten": "Das Modell hat die Antwort wegen seiner Längengrenze abgeschnitten; das Ergebnis ist unvollständig und wurde nicht übernommen. Wähle ein Modell mit größerer Ausgabelänge oder teile den Prozess auf.",
     "anhang_leer": "{name} enthält keinen lesbaren Text. Ein gescanntes PDF besteht nur aus Bildern; dafür ist eine Texterkennung nötig, die die Werkbank nicht hat.",
-    "anhang_unlesbar": "{name} lässt sich nicht lesen. Die Datei ist beschädigt, mit einem Kennwort geschützt oder hat ein anderes Format, als ihre Endung sagt."
+    "anhang_unlesbar": "{name} lässt sich nicht lesen. Die Datei ist beschädigt, mit einem Kennwort geschützt oder hat ein anderes Format, als ihre Endung sagt.",
+    "kanal": "Kanal",
+    "kanal_aus": "Direkt (nicht eingerichtet)",
+    "kanal_modell": "Sprachmodell",
+    "kanal_flow": "Power Automate",
+    "kanal_kopie": "Über Copilot kopieren",
+    "aktiv_kopie": "Aktiv: Kopierweg. Die Werkbank sendet nichts.",
+    "aktiv_flow": "Aktiv: Power-Automate-Flow · {host}",
+    "aktiv_modell_lokal": "Aktiv: lokales Modell {name} · {host}",
+    "aktiv_modell_aussen": "Aktiv: Modell {name} · {host}",
+    "kopie_schritt1": "1. Auftrag an den Copilot-Agenten",
+    "kopie_schritt2": "2. Antwort des Agenten einfügen",
+    "kopie_schritt2_text": "Kopiere die vollständige Antwort des Agenten „Prozessanalyst“ hierher. Die Werkbank prüft sie und übernimmt nur ein gültiges Ergebnis; mit „Rückgängig“ kommst du zum vorherigen Stand zurück.",
+    "kopie_hilfe_aufnehmen": "Der Copilot-Agent „Prozessanalyst“ führt das Gespräch. Kopiere den Auftrag, füge ihn im Agenten ein und erzähle dort deinen Ablauf.",
+    "kopie_hilfe_unterlagen": "Kopiere den Auftrag in den Copilot-Agenten „Prozessanalyst“ und lade dort deine Unterlagen hoch. Der Agent wertet sie aus und fragt nach.",
+    "kopie_hilfe_analysieren": "Der Auftrag enthält den geladenen Prozess. Der Copilot-Agent „Prozessanalyst“ bewertet ihn und erarbeitet die Lösungen mit dir.",
+    "kopie_hilfe_aendern": "Beschreibe, was falsch ist. Der Auftrag enthält den geladenen Prozess und deine Änderung; der Copilot-Agent „Prozessanalyst“ gibt den korrigierten Prozess zurück.",
+    "kopie_wunsch": "Dein Anliegen (freiwillig)",
+    "kopie_wunsch_aendern": "Was soll geändert werden?",
+    "kopie_text": "Auftrag für den Agenten",
+    "kopie_kopieren": "Für Copilot kopieren",
+    "kopie_zeichen": "{anzahl} Zeichen",
+    "kopie_kopiert": "Der Auftrag liegt in der Zwischenablage. Füge ihn im Agenten „Prozessanalyst“ ein.",
+    "kopie_korrektur_kopiert": "Der Korrekturauftrag liegt in der Zwischenablage. Füge ihn im selben Gespräch mit dem Agenten ein.",
+    "kopie_von_hand": "Die Zwischenablage ist gesperrt. Der Text ist markiert; kopiere ihn mit Strg+C (macOS: Cmd+C).",
+    "kopie_gross": "Nimmt Copilot den Text wegen seiner Länge nicht an, exportiere den Prozess unter Import & Export und lade die Datei im Agenten hoch.",
+    "kopie_antwort_platz": "Antwort des Agenten mit dem json-Block",
+    "kopie_uebernehmen": "Prüfen und übernehmen",
+    "kopie_kein_json": "In der Antwort steht kein json-Block. Bitte den Agenten, das Ergebnis auszugeben, und füge die vollständige Antwort ein.",
+    "kopie_fehler": "Die Antwort besteht die Prüfung nicht und wurde nicht übernommen:",
+    "kopie_korrektur": "Korrekturauftrag kopieren"
   },
   "start": {
     "titel": "In fünf Schritten vom erzählten Ablauf zum geprüften Modell",
@@ -476,7 +507,8 @@
     "s5": "Weitergeben",
     "s5_text": "Exportiere BPMN 2.0 für das Modellierungswerkzeug, den Steckbrief, das Bild oder den Report.",
     "tasten": "Tasten im Modell",
-    "tasten_text": "+ und − zoomen, 0 passt das Diagramm ein, 1 zeigt die Originalgröße, / springt in die Suche, Eingabe geht zum nächsten Treffer, Esc hebt die Suche auf."
+    "tasten_text": "+ und − zoomen, 0 passt das Diagramm ein, 1 zeigt die Originalgröße, / springt in die Suche, Eingabe geht zum nächsten Treffer, Esc hebt die Suche auf.",
+    "copilot": "Auftrag für Copilot"
   },
   "daten": {
     "speichern": "Speichern",

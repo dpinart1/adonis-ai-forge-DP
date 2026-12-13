@@ -24,12 +24,21 @@ const pruefe = (bedingung, text) => { geprueft++; if (!bedingung) fehler.push(te
 // ---------- Stellvertreter: Sprachmodell (OpenAI-Format) und n8n-Webhook ----------
 const anfragen = [];
 const webhook = [];
+const flowAnfragen = [];
 const oben = createServer((a, r) => {
   let roh = '';
   a.on('data', (d) => { roh += d; });
   a.on('end', () => {
     if (a.url === '/v1/models') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ data: [{ id: 'eins' }, { id: 'zwei' }] })); }
     if (a.url === '/hook') { webhook.push(JSON.parse(roh)); r.writeHead(200); return r.end('ok'); }
+    if (a.url.startsWith('/flow')) {
+      // Stellvertreter fuer den Power-Automate-Flow: eine Anfrage, eine Antwort als JSON
+      const f = JSON.parse(roh);
+      flowAnfragen.push({ url: a.url, ...f });
+      if (f.frage.includes('Flowfehler')) { r.writeHead(500); return r.end('kaputt sig=GEHEIM-SIG'); }
+      r.writeHead(200, { 'Content-Type': 'application/json' });
+      return r.end(JSON.stringify({ antwort: f.frage.includes('fertig') ? gut : 'Wer löst den Prozess aus?' }));
+    }
     const daten = JSON.parse(roh);
     anfragen.push({ auth: a.headers.authorization ?? '', ...daten });
     const letzte = daten.messages.at(-1).content;
@@ -62,13 +71,14 @@ const starte = (port, konfig) => new Promise((ok, nein) => {
   const datei = join(ordner, `k${port}.json`);
   writeFileSync(datei, JSON.stringify({ rechner: hostname(), ...konfig }));
   const p = spawn('node', [join(hier, '../server/server.mjs')], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: datei } });
-  let aus = '';
-  p.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok({ p, aus: () => aus }); });
-  p.stderr.on('data', (d) => nein(new Error(String(d))));
+  let aus = '', err = '';
+  p.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok({ p, aus: () => aus, fehler: () => err }); });
+  p.stderr.on('data', (d) => { err += d; nein(new Error(String(d))); });
   setTimeout(() => nein(new Error('Server startet nicht')), 10000);
 });
 const lokal = await starte(4793, { modus: 'home', modell: { adresse: `${o}/v1`, name: 'eins', schluessel: 'sk-nur-im-server' }, n8n: { webhook: `${o}/hook` } });
 const aussen = await starte(4794, { modus: 'home', modell: { adresse: 'https://openrouter.ai/api/v1', name: 'anbieter/modell', schluessel: 'sk-nur-im-server' } });
+const flow = await starte(4795, { modus: 'flow', flow: { adresse: `${o}/flow/invoke?api-version=1&sig=GEHEIM-SIG` } });
 const basis = 'http://127.0.0.1:4793';
 
 const browser = await chromium.launch();
@@ -79,7 +89,7 @@ try {
   const fremd = [];
   seite.on('console', (m) => { if (m.type() === 'error') konsole.push(m.text()); });
   seite.on('pageerror', (f) => konsole.push(String(f)));
-  seite.on('request', (r) => { if (!r.url().startsWith(basis) && !r.url().startsWith('http://127.0.0.1:4794') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) fremd.push(r.url()); });
+  seite.on('request', (r) => { if (!r.url().startsWith(basis) && !r.url().startsWith('http://127.0.0.1:4794') && !r.url().startsWith('http://127.0.0.1:4795') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) fremd.push(r.url()); });
   seite.on('dialog', (d) => d.accept());
 
   await seite.goto(basis);
@@ -216,9 +226,48 @@ try {
   await seite.click('.menue-punkt[data-seite="sprachmodell"]');
   pruefe(await seite.locator('#sprachmodell-inhalt .aussen').count() === 1, 'Hinweis auf die Aussenverbindung fehlt bei der Einrichtung');
   pruefe(fremd.length === 0, 'Browser spricht selbst mit dem Anbieter');
+
+  // Betriebsart flow: Firmen-KI ueber einen Power-Automate-Flow, angezeigt und im Assistenten nutzbar
+  const F = 'http://127.0.0.1:4795';
+  await seite.goto(`${F}/#assistent`);
+  await seite.waitForFunction(() => document.getElementById('kopf-modus').textContent === 'Enterprise + Flow');
+  await seite.waitForSelector('#kanal');
+  pruefe(await seite.isHidden('#marke-assistent') && await seite.getAttribute('#kanal button[data-wert="direkt"]', 'aria-pressed') === 'true' && (await seite.textContent('#kanal button[data-wert="direkt"]')) === 'Power Automate'
+    && (await seite.textContent('#kanal-aktiv')).includes('Power-Automate-Flow'), 'Flow: aktiver Kanal wird nicht angezeigt');
+  await seite.fill('#chat-eingabe', 'Bestellung von Büromaterial');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => document.getElementById('chat-verlauf').textContent.includes('Wer löst den Prozess aus?'));
+  const fa = flowAnfragen[0];
+  pruefe(flowAnfragen.length === 1 && fa.url.includes('sig=GEHEIM-SIG') && fa.quelle === 'bpmn-werkbank' && fa.frage === 'Bestellung von Büromaterial' && fa.gespraech === 'NUTZER:\nBestellung von Büromaterial'
+    && fa.anweisung.length > 5000 && fa.anweisung.includes('# ARBEITSWEG') && fa.nachrichten.length === 1, 'Flow erhaelt Anweisung, Gespraech oder Frage nicht');
+  await seite.fill('#chat-eingabe', 'fertig');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');
+  pruefe(flowAnfragen.at(-1).gespraech.includes('ASSISTENT:\nWer löst den Prozess aus?\n\nNUTZER:\nfertig'), 'Flow erhaelt den Gespraechsverlauf nicht');
+  await seite.fill('#chat-eingabe', 'Flowfehler');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => document.querySelector('#chat-verlauf .fehlertext') !== null);
+  pruefe((await seite.innerText('#chat-verlauf .fehlertext')).includes('flow 500'), 'Flow: Fehler wird nicht mit Status gemeldet');
+  const flowStatus = await (await seite.request.get(`${F}/api/status`)).text();
+  pruefe(![flowStatus, await seite.content(), flow.aus(), flow.fehler()].some((x) => x.includes('GEHEIM')), 'Flow: Schluessel der Adresse gelangt in Browser oder Protokoll');
+  pruefe(flow.fehler().includes('Flow antwortet mit 500') && flow.fehler().includes('sig=***'), 'Flow: Fehler steht nicht geschwaerzt im Protokoll des Servers');
+  await seite.click('.menue-punkt[data-seite="sprachmodell"]');
+  pruefe((await seite.innerText('#sprachmodell-inhalt')).includes('Enterprise + Flow') && await seite.locator('#sprachmodell-inhalt .aussen').count() === 1, 'Flow: Einrichtungsseite zeigt Betriebsart oder Hinweis nicht');
+  await seite.click('#modell-testen');
+  await seite.waitForFunction(() => document.getElementById('modell-test').textContent.includes('Der Flow hat geantwortet'));
+  // Der Nutzer entscheidet: Wechsel auf den Kopierweg, ohne dass etwas gesendet wird
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  const vorher = flowAnfragen.length;
+  await seite.click('#kanal button[data-wert="kopie"]');
+  pruefe(await seite.isVisible('#kopie-kopieren') && await seite.locator('#chat-eingabe').count() === 0 && (await seite.textContent('#kanal-aktiv')).includes('Kopierweg'), 'Flow: Wechsel auf den Kopierweg fehlt');
+  await seite.click('#kanal button[data-wert="direkt"]');
+  pruefe(await seite.isVisible('#chat-eingabe') && (await seite.innerText('#chat-verlauf')).includes('Wer löst den Prozess aus?') && flowAnfragen.length === vorher, 'Flow: Rueckwechsel verliert das Gespraech oder sendet');
+  await seite.screenshot({ path: join(ausgabe, 'flow-assistent.png') });
+  pruefe(konsole.filter((k) => !k.includes('502')).length === 0, `Konsolenfehler (flow): ${konsole.slice(0, 3).join(' | ')}`);
+  pruefe(fremd.length === 0, 'Browser spricht in der Betriebsart flow nach aussen');
 } finally {
   await browser.close();
-  lokal.p.kill(); aussen.p.kill(); oben.close();
+  lokal.p.kill(); aussen.p.kill(); flow.p.kill(); oben.close();
 }
 
 console.log(`e2e (home): ${geprueft} Pruefungen, ${fehler.length} Fehler`);
