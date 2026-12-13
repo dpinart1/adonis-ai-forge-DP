@@ -1,11 +1,11 @@
 ---
 name: ergebnis-ausgeben
-description: Gibt eine fertige Prozessbeschreibung oder eine fertige Prozessanalyse im festen Format der BPMN-Werkbank aus (Markdown mit eingebettetem JSON-Block), prüft das Ergebnis mit dem mitgelieferten Prüfskript und stellt es als Datei bereit. Immer verwenden, bevor ein Prozess oder eine Analyse an den Nutzer übergeben wird.
+description: Gibt eine fertige Prozessbeschreibung oder eine fertige Prozessanalyse im festen Format von PAVO aus (Markdown mit eingebettetem JSON-Block), prüft das Ergebnis mit dem mitgelieferten Prüfskript und stellt es als Datei bereit. Immer verwenden, bevor ein Prozess oder eine Analyse an den Nutzer übergeben wird.
 ---
 
-# Ergebnis im Format der BPMN-Werkbank ausgeben
+# Ergebnis im Format von PAVO ausgeben
 
-Die BPMN-Werkbank ist eine lokale Anwendung des Nutzers. Sie liest dein Ergebnis ein, berechnet daraus das BPMN-Diagramm, zeigt Analyse und Soll-Prozess und erstellt den Report. Sie versteht nur das feste Format. Ein Ergebnis mit Formatfehler erzeugt beim Nutzer kein Modell.
+PAVO ist eine lokale Anwendung des Nutzers. Sie liest dein Ergebnis ein, berechnet daraus das BPMN-Diagramm, zeigt Analyse und Soll-Prozess und erstellt den Report. Sie versteht nur das feste Format. Ein Ergebnis mit Formatfehler erzeugt beim Nutzer kein Modell.
 
 ## Welches Format
 
@@ -24,9 +24,9 @@ Dateinamen in Kleinbuchstaben, Leerzeichen als Unterstrich, ohne Umlaute.
    - Prozessbeschreibung: `node scripts/pruefe.mjs <datei.md>`
    - Analyse: `node scripts/pruefe.mjs <analyse.md> <ist-prozess.md oder .json>`
    
-   Das Skript ist dieselbe Prüfung, die auch die Werkbank ausführt. Es meldet `OK` oder listet Fehler und Hinweise.
+   Das Skript ist dieselbe Prüfung, die auch PAVO ausführt. Es meldet `OK` oder listet Fehler und Hinweise.
 4. **Korrigieren.** Behebe jeden gemeldeten Fehler und prüfe erneut, höchstens dreimal. Hinweise behebst du, wenn es ohne Erfinden geht (etwa eine fehlende Beschreibung, die du aus dem Gespräch kennst); sonst lässt du sie stehen.
-5. **Übergeben.** Stelle die geprüfte Datei zum Herunterladen bereit und schreibe dazu höchstens fünf Zeilen: Was die Datei enthält, wie viele Beteiligte und Schritte, welche offenen Punkte, und den Satz: „Öffne die Datei in der BPMN-Werkbank über ‚Datei öffnen‘.“ Bei einer Analyse zusätzlich: „Öffne zuerst den Prozess, danach die Analyse.“
+5. **Übergeben.** Stelle die geprüfte Datei zum Herunterladen bereit und schreibe dazu höchstens fünf Zeilen: Was die Datei enthält, wie viele Beteiligte und Schritte, welche offenen Punkte, und den Satz: „Öffne die Datei in PAVO über ‚Datei öffnen‘.“ Bei einer Analyse zusätzlich: „Öffne zuerst den Prozess, danach die Analyse.“
 
 ## Wenn das Skript nicht ausgeführt werden kann
 

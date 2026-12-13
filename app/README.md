@@ -1,17 +1,17 @@
-# BPMN-Werkbank
+# PAVO
 
 Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.9.4, Slices S1 bis S9, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Installation Schritt für Schritt: [docs/INSTALLATION.md](docs/INSTALLATION.md), durch einen Agenten: [docs/INSTALLATION-AGENT.md](docs/INSTALLATION-AGENT.md), fertiger Auftrag für Codex: [docs/CODEX-INSTALLATION.md](docs/CODEX-INSTALLATION.md). Einordnung in eine Architektur: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
+Stand: Version 0.10.0, Slices S1 bis S9, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Installation Schritt für Schritt: [docs/INSTALLATION.md](docs/INSTALLATION.md), durch einen Agenten: [docs/INSTALLATION-AGENT.md](docs/INSTALLATION-AGENT.md), fertiger Auftrag für Codex: [docs/CODEX-INSTALLATION.md](docs/CODEX-INSTALLATION.md). Einordnung in eine Architektur: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
 
 ## Betriebsarten und Kanäle
 
 Der Assistent hat zwei Kanäle; der Nutzer wählt oben auf der Seite, und die Zeile daneben nennt den aktiven:
 
-- **Über Copilot kopieren** (immer verfügbar, auch mit dem Python-Server): Die Werkbank baut den Auftrag für den Copilot-Agenten „Prozessanalyst“ (Arbeitsweg, Anliegen, geladener Prozess) und legt ihn in die Zwischenablage. Die Antwort des Agenten wird eingefügt, geprüft und nur gültig übernommen; bei Fehlern gibt es einen Korrekturauftrag zum Kopieren. Die Werkbank sendet dabei nichts.
+- **Über Copilot kopieren** (immer verfügbar, auch mit dem Python-Server): PAVO baut den Auftrag für den Copilot-Agenten „Prozessanalyst“ (Arbeitsweg, Anliegen, geladener Prozess) und legt ihn in die Zwischenablage. Die Antwort des Agenten wird eingefügt, geprüft und nur gültig übernommen; bei Fehlern gibt es einen Korrekturauftrag zum Kopieren. PAVO sendet dabei nichts.
 - **Direkt** (nur wenn eingerichtet): das Sprachmodell (Home) oder der Power-Automate-Flow (Betriebsart `flow`, „Enterprise + Flow“). Aufbau des Flows: [docs/FLOW.md](docs/FLOW.md).
 
-Die Betriebsart `flow` (`"modus": "flow"`, `"flow": { "adresse": "https://…" }`, angelegt durch `flow-einrichten`) ist wie Home an den Rechner gebunden. Der Server ruft den Flow auf und wartet auf dessen Antwort (höchstens 130 Sekunden, `WERKBANK_FLOW_ZEIT`); die Adresse mit ihrem Zugangsschlüssel bleibt im Server. Kein n8n und kein Modellverzeichnis in dieser Betriebsart.
+Die Betriebsart `flow` (`"modus": "flow"`, `"flow": { "adresse": "https://…" }`, angelegt durch `flow-einrichten`) ist wie Home an den Rechner gebunden. Der Server ruft den Flow auf und wartet auf dessen Antwort (höchstens 130 Sekunden, `PAVO_FLOW_ZEIT`); die Adresse mit ihrem Zugangsschlüssel bleibt im Server. Kein n8n und kein Modellverzeichnis in dieser Betriebsart.
 
 
 | | Enterprise (Vorgabe) | Home |
@@ -21,7 +21,7 @@ Die Betriebsart `flow` (`"modus": "flow"`, `"flow": { "adresse": "https://…" }
 | Verbindung nach außen | keine | nur zum eingetragenen Modell und Webhook; außerhalb des Rechners nur `https`, dauerhaft angezeigt |
 | Ergebnis | Prozess-JSON `prozess-json/1`, Analyse `analyse-json/1` | dasselbe Format, dieselben Anweisungen und Skills |
 
-Der Assistent verwendet die Texte des Agenten unverändert (`../enterprise-agent/anweisungen.md`, `skills/`, `prompts/`), ergänzt um `prompts/home-vorspann.md`. Jede Ausgabe mit JSON-Block prüft die Werkbank; besteht sie nicht, geht die Fehlerliste zurück an das Modell (höchstens zwei Korrekturrunden). Der Schlüssel eines Anbieters steht nur in `werkbank.config.json` oder der Umgebungsvariable `WERKBANK_SCHLUESSEL`; der Browser spricht ausschließlich mit dem eigenen Server.
+Der Assistent verwendet die Texte des Agenten unverändert (`../enterprise-agent/anweisungen.md`, `skills/`, `prompts/`), ergänzt um `prompts/home-vorspann.md`. Jede Ausgabe mit JSON-Block prüft PAVO; besteht sie nicht, geht die Fehlerliste zurück an das Modell (höchstens zwei Korrekturrunden). Der Schlüssel eines Anbieters steht nur in `pavo.config.json` oder der Umgebungsvariable `PAVO_SCHLUESSEL`; der Browser spricht ausschließlich mit dem eigenen Server.
 
 ## Oberfläche
 
@@ -48,7 +48,7 @@ Der Server bindet an `127.0.0.1`, nimmt nur Anfragen an die eigene Adresse an (S
 
 ## Ablauf
 
-1. Ein Sprachmodell analysiert den Prozess und gibt Markdown mit einem eingebetteten Prozess-JSON aus. Das Format steht in [prompts/ausgabeformat.md](prompts/ausgabeformat.md); der Copilot-Agent `BPMN_Werkbank` (`../.github/agents/`) hält sich daran. Für jedes andere Modell genügt es, diese Datei an den eigenen Analyse-Prompt anzuhängen.
+1. Ein Sprachmodell analysiert den Prozess und gibt Markdown mit einem eingebetteten Prozess-JSON aus. Das Format steht in [prompts/ausgabeformat.md](prompts/ausgabeformat.md); der Copilot-Agent `PAVO` (`../.github/agents/`) hält sich daran. Für jedes andere Modell genügt es, diese Datei an den eigenen Analyse-Prompt anzuhängen.
 2. Die App liest die Datei, prüft sie und berechnet daraus das BPMN samt Layout. Das Sprachmodell schreibt nie XML.
 3. **BPMN exportieren** speichert das Modell als `.bpmn`: Standard BPMN 2.0 ohne Herstellererweiterungen, gegen das Schema der OMG geprüft. Damit ist die Datei für Werkzeuge mit BPMN-2.0-Import gedacht, etwa ARIS; der Import in ARIS selbst ist bisher nicht erprobt.
 

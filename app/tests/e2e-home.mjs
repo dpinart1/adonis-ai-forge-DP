@@ -66,11 +66,11 @@ const oben = createServer((a, r) => {
 await new Promise((ok) => oben.listen(0, '127.0.0.1', ok));
 const o = `http://127.0.0.1:${oben.address().port}`;
 
-const ordner = mkdtempSync(join(tmpdir(), 'werkbank-home-'));
+const ordner = mkdtempSync(join(tmpdir(), 'pavo-home-'));
 const starte = (port, konfig) => new Promise((ok, nein) => {
   const datei = join(ordner, `k${port}.json`);
   writeFileSync(datei, JSON.stringify({ rechner: hostname(), ...konfig }));
-  const p = spawn('node', [join(hier, '../server/server.mjs')], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: datei } });
+  const p = spawn('node', [join(hier, '../server/server.mjs')], { env: { ...process.env, PORT: String(port), PAVO_CONFIG: datei } });
   let aus = '', err = '';
   p.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok({ p, aus: () => aus, fehler: () => err }); });
   p.stderr.on('data', (d) => { err += d; nein(new Error(String(d))); });
@@ -116,7 +116,7 @@ try {
   pruefe(await seite.locator('.nachricht.modell li').count() === 2 && await seite.locator('.nachricht.modell strong').count() === 1 && !(await seite.innerText('.nachricht.modell')).includes('##'), 'Antwort wird nicht als Liste mit Ueberschrift dargestellt');
   pruefe(anfragen.at(-1).model === 'zwei' && anfragen.at(-1).auth === 'Bearer sk-nur-im-server' && anfragen.at(-1).stream === true, 'Anfrage an das Modell ohne gewaehltes Modell oder Schluessel');
   const system = anfragen.at(-1).messages[0];
-  pruefe(system.role === 'system' && ['UMGEBUNG: BPMN-WERKBANK', '# GRUNDREGELN', 'Prozess im Gespräch aufnehmen', 'prozess-json/1', '# ARBEITSWEG', 'Weg A'].every((x) => system.content.includes(x)), 'Systemanweisung ohne Anweisungen, Skill oder Format des Agenten');
+  pruefe(system.role === 'system' && ['UMGEBUNG: PAVO', '# GRUNDREGELN', 'Prozess im Gespräch aufnehmen', 'prozess-json/1', '# ARBEITSWEG', 'Weg A'].every((x) => system.content.includes(x)), 'Systemanweisung ohne Anweisungen, Skill oder Format des Agenten');
   pruefe(!system.content.includes('# GELADENER PROZESS\n') && !system.content.includes('# FORMAT ANALYSE'), 'Systemanweisung enthaelt beim Aufnehmen Analyseformat oder einen Prozess');
   await seite.fill('#chat-eingabe', 'Das war alles, fertig.');
   await seite.click('#chat-senden');
@@ -209,7 +209,7 @@ try {
   await seite.click('.menue-punkt[data-seite="n8n"]');
   await seite.click('#n8n-prozess');
   await seite.waitForFunction(() => document.getElementById('n8n-meldung').textContent.includes('Gesendet'));
-  pruefe(webhook.length === 1 && webhook[0].quelle === 'bpmn-werkbank' && webhook[0].art === 'prozess' && webhook[0].inhalt.format === 'prozess-json/1' && webhook[0].name === 'Wohngeld beantragen', 'n8n erhaelt den Prozess nicht');
+  pruefe(webhook.length === 1 && webhook[0].quelle === 'pavo' && webhook[0].art === 'prozess' && webhook[0].inhalt.format === 'prozess-json/1' && webhook[0].name === 'Wohngeld beantragen', 'n8n erhaelt den Prozess nicht');
   await seite.click('#n8n-analyse');
   await seite.waitForFunction(() => document.getElementById('n8n-meldung').textContent.includes('Gesendet'));
   await seite.waitForTimeout(200);
@@ -238,7 +238,7 @@ try {
   await seite.click('#chat-senden');
   await seite.waitForFunction(() => document.getElementById('chat-verlauf').textContent.includes('Wer löst den Prozess aus?'));
   const fa = flowAnfragen[0];
-  pruefe(flowAnfragen.length === 1 && fa.url.includes('sig=GEHEIM-SIG') && fa.quelle === 'bpmn-werkbank' && fa.frage === 'Bestellung von Büromaterial' && fa.gespraech === 'NUTZER:\nBestellung von Büromaterial'
+  pruefe(flowAnfragen.length === 1 && fa.url.includes('sig=GEHEIM-SIG') && fa.quelle === 'pavo' && fa.frage === 'Bestellung von Büromaterial' && fa.gespraech === 'NUTZER:\nBestellung von Büromaterial'
     && fa.anweisung.length > 5000 && fa.anweisung.includes('# ARBEITSWEG') && fa.nachrichten.length === 1, 'Flow erhaelt Anweisung, Gespraech oder Frage nicht');
   await seite.fill('#chat-eingabe', 'fertig');
   await seite.click('#chat-senden');

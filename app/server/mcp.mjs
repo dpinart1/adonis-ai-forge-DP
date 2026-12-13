@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// BPMN-Werkbank als MCP-Server (stdio). Stellt Pruefung, BPMN-Erzeugung und Steckbrief als Werkzeuge bereit,
+// PAVO als MCP-Server (stdio). Stellt Pruefung, BPMN-Erzeugung und Steckbrief als Werkzeuge bereit,
 // damit ein Agent (z. B. Claude Desktop, VS Code, n8n) sein Ergebnis selbst pruefen und in BPMN ueberfuehren kann.
 // Rechnet nur lokal, oeffnet keine Netzwerkverbindung und liest oder schreibt keine Dateien.
 import { createInterface } from 'node:readline';
@@ -36,7 +36,7 @@ createInterface({ input: process.stdin }).on('line', (zeile) => {
   switch (n.method) {
     case 'initialize':
       return ok({ protocolVersion: VERSIONEN.includes(n.params?.protocolVersion) ? n.params.protocolVersion : VERSIONEN[0],
-        capabilities: { tools: {} }, serverInfo: { name: 'bpmn-werkbank', version: '1' },
+        capabilities: { tools: {} }, serverInfo: { name: 'pavo', version: '1' },
         instructions: 'Erst format_lesen, dann das Ergebnis mit prozess_pruefen pruefen, bis es ohne Fehler ist; danach bpmn_erzeugen.' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: WERKZEUGE.map(({ tu: _tu, ...w }) => w) });

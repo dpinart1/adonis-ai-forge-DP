@@ -3,7 +3,9 @@ export type Theme = 'hell' | 'dunkel' | 'system';
 export type Sprache = 'de' | 'en';
 export interface Einstellungen { theme: Theme; sprache: Sprache; akzent: string; schrift: string }
 
-const SCHLUESSEL = 'bpmn-werkbank:einstellungen';
+const SCHLUESSEL = 'pavo:einstellungen';
+/** Schluessel bis 0.9.4 ("BPMN-Werkbank"); wird einmal uebernommen. */
+const SCHLUESSEL_ALT = 'bpmn-werkbank:einstellungen';
 export const VORGABE: Einstellungen = { theme: 'system', sprache: 'de', akzent: 'blau', schrift: 'normal' };
 
 export function pruefe(roh: unknown): Einstellungen {
@@ -19,11 +21,11 @@ export function pruefe(roh: unknown): Einstellungen {
 }
 
 export function laden(): Einstellungen {
-  try { return pruefe(JSON.parse(localStorage.getItem(SCHLUESSEL) ?? '{}')); } catch { return { ...VORGABE }; }
+  try { return pruefe(JSON.parse(localStorage.getItem(SCHLUESSEL) ?? localStorage.getItem(SCHLUESSEL_ALT) ?? '{}')); } catch { return { ...VORGABE }; }
 }
 export function speichern(e: Einstellungen): void {
-  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(e)); } catch { /* privater Modus: Einstellung gilt nur fuer diese Sitzung */ }
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(e)); localStorage.removeItem(SCHLUESSEL_ALT); } catch { /* privater Modus: Einstellung gilt nur fuer diese Sitzung */ }
 }
 export function zuruecksetzen(): void {
-  try { localStorage.removeItem(SCHLUESSEL); } catch { /* nichts zu loeschen */ }
+  try { localStorage.removeItem(SCHLUESSEL); localStorage.removeItem(SCHLUESSEL_ALT); } catch { /* nichts zu loeschen */ }
 }

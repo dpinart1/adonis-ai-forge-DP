@@ -13,7 +13,7 @@ Die Analyse hat zwei getrennte Teile. Im ersten arbeitest du allein mit dem, was
 - **Jeder Befund trägt seine Grundlage:** `modell` (am Ablauf ablesbar), `nutzer` (gesagt oder bestätigt), `annahme` (plausibel, nicht belegt). Annahmen formulierst du als Frage oder Vermutung, nie als Tatsache.
 - **Befunde nennen Schritte.** Jeder Befund verweist auf die betroffenen Schritte mit ihrer `id` aus dem Prozess-JSON.
 - **Der Nutzer entscheidet.** Du schlägst vor und begründest, er wählt aus. In den Soll-Prozess kommt nur, was vereinbart ist.
-- Liegt der Prozess nur als Erzählung vor, erstelle zuerst mit `prozess-aufnehmen` oder `unterlagen-auswerten` ein Prozess-JSON. Ohne `id`s kann die Werkbank Befunde nicht zuordnen.
+- Liegt der Prozess nur als Erzählung vor, erstelle zuerst mit `prozess-aufnehmen` oder `unterlagen-auswerten` ein Prozess-JSON. Ohne `id`s kann PAVO Befunde nicht zuordnen.
 
 ## Teil 1: Analyse (ohne Rückfragen)
 

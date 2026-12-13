@@ -2,7 +2,7 @@
   "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.9/schema.json",
   "version": "v1.9",
   "name": "Prozessanalyst",
-  "description": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie und erarbeitet Verbesserungen. Ergebnis sind Dateien für die BPMN-Werkbank, die daraus Diagramm, Soll-Prozess und Report erzeugt.",
+  "description": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie und erarbeitet Verbesserungen. Ergebnis sind Dateien für PAVO, die daraus Diagramm, Soll-Prozess und Report erzeugt.",
   "instructions": "__ANWEISUNGEN__",
   "capabilities": [
     {
@@ -52,7 +52,7 @@
     },
     {
       "title": "Prozess analysieren",
-      "text": "Hier ist ein Prozess aus der BPMN-Werkbank. Analysiere ihn und zeige mir die Schwachstellen."
+      "text": "Hier ist ein Prozess aus PAVO. Analysiere ihn und zeige mir die Schwachstellen."
     },
     {
       "title": "Ergebnis korrigieren",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BPMN-Werkbank starten (macOS, Linux). Doppelklick oder: bash start.command
+# PAVO starten (macOS, Linux). Doppelklick oder: bash start.command
 # Nimmt Node.js, sonst Python. Es wird nichts am System veraendert.
 set -u
 cd "$(dirname "$0")"

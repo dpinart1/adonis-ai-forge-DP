@@ -15,11 +15,11 @@
   },
   "name": {
     "short": "Prozessanalyst",
-    "full": "Prozessanalyst für die BPMN-Werkbank"
+    "full": "Prozessanalyst für PAVO"
   },
   "description": {
     "short": "Prozesse aufnehmen, analysieren und verbessern.",
-    "full": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie nach Zeit, Qualität, Kosten, Risiko, Digitalisierung und Kundensicht und erarbeitet Verbesserungen mit dem Nutzer. Das Ergebnis sind Dateien für die BPMN-Werkbank."
+    "full": "Nimmt Prozesse im Gespräch oder aus Unterlagen auf, analysiert sie nach Zeit, Qualität, Kosten, Risiko, Digitalisierung und Kundensicht und erarbeitet Verbesserungen mit dem Nutzer. Das Ergebnis sind Dateien für PAVO."
   },
   "accentColor": "#101D30",
   "copilotAgents": {

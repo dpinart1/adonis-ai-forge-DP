@@ -1,5 +1,5 @@
-// Verbindungen der Werkbank: Betriebsart, Sprachmodell, lokale Schnittstelle (HTTP und MCP), n8n.
-// Der Browser spricht nur mit dem eigenen Server; Adressen und Schluessel stehen in werkbank.config.json neben dem Server.
+// Verbindungen von PAVO: Betriebsart, Sprachmodell, lokale Schnittstelle (HTTP und MCP), n8n.
+// Der Browser spricht nur mit dem eigenen Server; Adressen und Schluessel stehen in pavo.config.json neben dem Server.
 import { h } from './dom';
 import { t } from './i18n';
 
@@ -20,7 +20,7 @@ export async function ladeStatus(): Promise<Status> {
   } catch { return OHNE; }
 }
 
-const MODELL = 'bpmn-werkbank:modell';
+const MODELL = 'pavo:modell';
 export const gewaehltesModell = (): string => { try { return localStorage.getItem(MODELL) ?? ''; } catch { return ''; } };
 const merkeModell = (name: string): void => { try { if (name) localStorage.setItem(MODELL, name); else localStorage.removeItem(MODELL); } catch { /* gilt nur fuer diese Sitzung */ } };
 
@@ -51,7 +51,7 @@ export function zeichneSprachmodell(ziel: HTMLElement, s: Status, neu: () => voi
     const teste = async () => {
       ergebnis.replaceChildren(absatz(t('verbindung.teste'), 'gedaempft'));
       try {
-        const r = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nachrichten: [{ role: 'system', content: 'Verbindungstest der BPMN-Werkbank.' }, { role: 'user', content: 'Antworte nur mit dem Wort OK.' }] }) });
+        const r = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nachrichten: [{ role: 'system', content: 'Verbindungstest von PAVO.' }, { role: 'user', content: 'Antworte nur mit dem Wort OK.' }] }) });
         if (!r.ok) { const d = await r.json().catch(() => ({})) as { fehler?: string; status?: number; text?: string }; ergebnis.replaceChildren(absatz(t('verbindung.test_fehler', { grund: [d.fehler, d.status, d.text].filter(Boolean).join(' ') }), 'fehlertext')); return; }
         const text = await r.text();
         ergebnis.replaceChildren(absatz(t('verbindung.flow_ok', { zeichen: text.length })));
@@ -101,7 +101,7 @@ export function zeichneSchnittstellen(ziel: HTMLElement, s: Status): void {
       code(`curl -s ${basis}/api/bpmn \\\n  -H "Content-Type: application/json" \\\n  -d "{\\"text\\": $(jq -Rs . < prozess.md)}"`),
       absatz(t('schnitt.api_schutz'), 'gedaempft')),
     karte(t('schnitt.mcp'), absatz(t('schnitt.mcp_text')),
-      code('{\n  "mcpServers": {\n    "bpmn-werkbank": {\n      "command": "node",\n      "args": ["<Ordner der Werkbank>/server/mcp.mjs"]\n    }\n  }\n}'),
+      code('{\n  "mcpServers": {\n    "pavo": {\n      "command": "node",\n      "args": ["<Ordner von PAVO>/server/mcp.mjs"]\n    }\n  }\n}'),
       h('h3', {}, t('schnitt.werkzeuge')),
       h('ul', { class: 'befunde' }, ...['format_lesen', 'prozess_pruefen', 'analyse_pruefen', 'bpmn_erzeugen', 'steckbrief_erzeugen'].map((w) => h('li', {}, h('code', {}, w), ' – ', t(`schnitt.w_${w}`)))),
       absatz(t('schnitt.mcp_lokal'), 'gedaempft')));
@@ -128,8 +128,8 @@ export function zeichneN8n(ziel: HTMLElement, s: Status, a: N8nAktionen): void {
       h('p', {}, h('span', { class: `modus ${s.n8n ? 'home' : 'enterprise'}` }, s.n8n ? t('n8n.bereit', { host: s.n8n.host }) : t('n8n.nicht_bereit'))),
       h('div', { class: 'gruppe' }, knopf('n8n-prozess', t('n8n.sende_prozess'), 'prozess', a.prozess), knopf('n8n-analyse', t('n8n.sende_analyse'), 'analyse', a.analyse)),
       meldung,
-      h('h3', {}, t('n8n.einrichten')), code('{\n  "modus": "home",\n  "n8n": { "webhook": "http://127.0.0.1:5678/webhook/werkbank" }\n}'),
-      h('h3', {}, t('n8n.inhalt')), code('{ "quelle": "bpmn-werkbank", "version": "…", "art": "prozess | analyse",\n  "name": "<Prozessname>", "inhalt": { …prozess-json/1 oder analyse-json/1… } }')),
+      h('h3', {}, t('n8n.einrichten')), code('{\n  "modus": "home",\n  "n8n": { "webhook": "http://127.0.0.1:5678/webhook/pavo" }\n}'),
+      h('h3', {}, t('n8n.inhalt')), code('{ "quelle": "pavo", "version": "…", "art": "prozess | analyse",\n  "name": "<Prozessname>", "inhalt": { …prozess-json/1 oder analyse-json/1… } }')),
     ...(s.n8n?.extern ? [aussenHinweis(s.n8n.host)] : []),
     karte(t('n8n.her'), absatz(t('n8n.her_text')),
       code(`HTTP Request\n  Method: POST\n  URL: ${location.origin}/api/bpmn\n  Body (JSON): { "text": "{{ $json.prozessbeschreibung }}" }`),

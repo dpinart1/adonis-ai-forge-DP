@@ -16,7 +16,7 @@ const kern = () => import('../server/kern.mjs');
 
 const wohngeld = readFileSync(new URL('./faelle/wohngeld_beantragen.md', import.meta.url), 'utf8');
 const analyse = readFileSync(new URL('./faelle/wohngeld_beantragen_analyse.md', import.meta.url), 'utf8');
-const ordner = mkdtempSync(join(tmpdir(), 'werkbank-'));
+const ordner = mkdtempSync(join(tmpdir(), 'pavo-'));
 // Eine home-Konfiguration gilt nur fuer den Rechner, fuer den sie ausgestellt ist: die Testdateien tragen deshalb diesen Rechner.
 const konfigDatei = (inhalt: unknown, rechner: string | null = hostname()) => {
   const p = join(ordner, `k${Math.random()}.json`);
@@ -176,7 +176,7 @@ describe('Betriebsart home', () => {
   it('schickt an n8n nur an den hinterlegten Webhook', async () => {
     const r = await post(H, '/api/n8n', { art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 }, webhook: 'https://boese.example' });
     expect(await r.json()).toEqual({ ok: true, status: 200 });
-    expect(gesehen.at(-1)).toMatchObject({ url: '/webhook/x', body: { quelle: 'bpmn-werkbank', art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 } } });
+    expect(gesehen.at(-1)).toMatchObject({ url: '/webhook/x', body: { quelle: 'pavo', art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 } } });
     expect(gesehen.at(-1)!.body.webhook).toBeUndefined();
   });
 });
@@ -203,8 +203,8 @@ describe('Erkennung des Rechners', () => {
     expect(ladeKonfig(konfigDatei(home), '').modus).toBe('enterprise');
   });
   it('richtet home fuer diesen Rechner ein und ueberschreibt nichts', async () => {
-    const ziel = join(ordner, 'neu', 'werkbank.config.json');
-    const lauf = () => new Promise<string>((ok) => { let aus = ''; const k = spawn('node', [fileURLToPath(new URL('../server/einrichten.mjs', import.meta.url))], { env: { ...process.env, WERKBANK_CONFIG: ziel } }); k.stdout.on('data', (d) => { aus += d; }); k.on('exit', () => ok(aus)); });
+    const ziel = join(ordner, 'neu', 'pavo.config.json');
+    const lauf = () => new Promise<string>((ok) => { let aus = ''; const k = spawn('node', [fileURLToPath(new URL('../server/einrichten.mjs', import.meta.url))], { env: { ...process.env, PAVO_CONFIG: ziel } }); k.stdout.on('data', (d) => { aus += d; }); k.on('exit', () => ok(aus)); });
     expect(await lauf()).toContain('eingerichtet');
     expect(ladeKonfig(ziel)).toMatchObject({ modus: 'home', fehler: [], modell: { extern: false } });
     writeFileSync(ziel, JSON.stringify({ ...JSON.parse(readFileSync(ziel, 'utf8')), merk: 1 }));
@@ -340,7 +340,7 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
     expect(anfragen).toHaveLength(1);
     expect(anfragen[0].url).toContain('sig=GEHEIM-SIG');
     expect(anfragen[0].body).toMatchObject({
-      quelle: 'bpmn-werkbank', anweisung: 'ANWEISUNG', frage: 'Zweite Frage',
+      quelle: 'pavo', anweisung: 'ANWEISUNG', frage: 'Zweite Frage',
       gespraech: 'NUTZER:\nErste Frage\n\nASSISTENT:\nErste Antwort\n\nNUTZER:\nZweite Frage',
       nachrichten: [{ role: 'user', content: 'Erste Frage' }, { role: 'assistant', content: 'Erste Antwort' }, { role: 'user', content: 'Zweite Frage' }],
     });
@@ -393,7 +393,7 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
   it('faellt bei unbrauchbarer Wartezeit auf die Vorgabe zurueck', async () => {
     const pfad = konfigDatei({ modus: 'flow', flow: { adresse } });
     const port = 4797;
-    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: pfad, WERKBANK_FLOW_ZEIT: 'abc' } });
+    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), PAVO_CONFIG: pfad, PAVO_FLOW_ZEIT: 'abc' } });
     try {
       await new Promise<void>((ok, nein) => {
         let aus = '';
@@ -409,7 +409,7 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
     const pfad = konfigDatei({ modus: 'flow', flow: { adresse } });
     // Eigener Prozess, weil die Wartezeit beim Start aus der Umgebung gelesen wird
     const port = 4796;
-    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: pfad, WERKBANK_FLOW_ZEIT: '300' } });
+    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), PAVO_CONFIG: pfad, PAVO_FLOW_ZEIT: '300' } });
     try {
       await new Promise<void>((ok, nein) => {
         let aus = '';
@@ -435,29 +435,29 @@ describe('Einrichtung und Installation (Haertung nach der getrennten Pruefung)',
   const umgebung = (heim: string, mehr: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: heim, USERPROFILE: heim, ...mehr });
 
   it('installiert aus dem Repo (einspielen.mjs), richtet home ein und meldet ein lesbares Ergebnis', () => {
-    const heim = mkdtempSync(join(tmpdir(), 'werkbank-einspielen-heim-'));
+    const heim = mkdtempSync(join(tmpdir(), 'pavo-einspielen-heim-'));
     mkdirSync(join(heim, 'Desktop'));
     const skript = join(app, 'scripts/einspielen.mjs');
-    const lauf = (...schalter: string[]) => spawnSync('node', [skript, '--ohne-bau', ...schalter], { env: umgebung(heim, { WERKBANK_PRUEFPORT: '4793' }), encoding: 'utf8' });
+    const lauf = (...schalter: string[]) => spawnSync('node', [skript, '--ohne-bau', ...schalter], { env: umgebung(heim, { PAVO_PRUEFPORT: '4793' }), encoding: 'utf8' });
     const erg = (aus: string) => JSON.parse(aus.trim().split('\n').at(-1)!.replace(/^ERGEBNIS /, ''));
     const erster = lauf();
     expect(erster.status).toBe(0);
-    expect(erg(erster.stdout)).toMatchObject({ ok: true, modus: 'enterprise', stufe: 5, ort: join(heim, 'Applications/BPMN-Werkbank') });
-    expect(existsSync(join(heim, '.bpmn-werkbank'))).toBe(false);
-    expect(existsSync(join(heim, 'Applications/BPMN-Werkbank/node_modules'))).toBe(false);
+    expect(erg(erster.stdout)).toMatchObject({ ok: true, modus: 'enterprise', stufe: 5, ort: join(heim, 'Applications/PAVO') });
+    expect(existsSync(join(heim, '.pavo'))).toBe(false);
+    expect(existsSync(join(heim, 'Applications/PAVO/node_modules'))).toBe(false);
     const zweiter = lauf('--home');
     expect(erg(zweiter.stdout)).toMatchObject({ ok: true, modus: 'home', konfigFehler: [] });
     // Der Schluessel wird nie eingetragen; ein unbekannter Schalter aendert nichts und endet mit Fehler
-    expect(JSON.parse(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8')).modell.schluessel).toBe('');
+    expect(JSON.parse(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8')).modell.schluessel).toBe('');
     const falsch = lauf('--alles');
     expect(falsch.status).toBe(1);
     expect(erg(falsch.stdout)).toMatchObject({ ok: false, stufe: 0 });
   }, 60000);
 
   it('ergaenzt beim Einrichten die fehlende Rechnerbindung einer vom Installer uebernommenen Konfiguration (Codex-Befund)', () => {
-    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-bind-'));
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-bind-'));
     const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
-    const ziel = join(heim, '.bpmn-werkbank/werkbank.config.json');
+    const ziel = join(heim, '.pavo/pavo.config.json');
     mkdirSync(dirname(ziel), { recursive: true });
     // So legt der Installer eine Konfiguration aus der Zeit vor der Rechnerbindung in den Benutzerordner
     writeFileSync(ziel, JSON.stringify({ modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'mein-modell' } }));
@@ -476,42 +476,104 @@ describe('Einrichtung und Installation (Haertung nach der getrennten Pruefung)',
   });
 
   it('uebernimmt eine aeltere Konfiguration aus dem Programmordner und stellt sie fuer diesen Rechner aus', () => {
-    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-alt-'));
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-alt-'));
     const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
     mkdirSync(heim);
-    writeFileSync(join(ort, 'werkbank.config.json'), JSON.stringify({ modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'mein-modell' } }));
+    writeFileSync(join(ort, 'pavo.config.json'), JSON.stringify({ modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'mein-modell' } }));
     const lauf = spawnSync('node', [join(ort, 'server/einrichten.mjs')], { env: umgebung(heim), encoding: 'utf8' });
     expect(lauf.status).toBe(0);
-    const neu = JSON.parse(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8'));
+    const neu = JSON.parse(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8'));
     expect(neu).toMatchObject({ modus: 'home', modell: { name: 'mein-modell' } });
     expect(neu.rechner).toBeTruthy();
-    expect(existsSync(join(ort, 'werkbank.config.json'))).toBe(false);
-    expect(existsSync(join(ort, 'werkbank.config.json.alt'))).toBe(true);
+    expect(existsSync(join(ort, 'pavo.config.json'))).toBe(false);
+    expect(existsSync(join(ort, 'pavo.config.json.alt'))).toBe(true);
     // Der Server desselben Pakets liest danach die Datei im Benutzerordner und ist in der Betriebsart home
     const status = spawnSync('node', ['-e', `import(${JSON.stringify(join(ort, 'server/server.mjs'))}).then((m) => console.log(JSON.stringify(m.ladeKonfig())))`], { env: umgebung(heim), encoding: 'utf8' });
     expect(JSON.parse(status.stdout)).toMatchObject({ modus: 'home', fehler: [], modell: { name: 'mein-modell' } });
   });
 
   it('weigert sich zu installieren, wenn das Paket im Installationsordner liegt, und laesst es unberuehrt', () => {
-    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-inst-'));
-    const ziel = join(wurzel, 'ziel'), ort = paket(join(ziel, 'bpmn-werkbank-x'));
-    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(wurzel, { WERKBANK_ZIEL: ziel, WERKBANK_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-inst-'));
+    const ziel = join(wurzel, 'ziel'), ort = paket(join(ziel, 'pavo-x'));
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(wurzel, { PAVO_ZIEL: ziel, PAVO_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
     expect(lauf.status).not.toBe(0);
     expect(lauf.stdout).toContain('Installationsordner');
     expect(existsSync(join(ort, 'server/server.mjs'))).toBe(true);
   });
 
   it('ersetzt eine vorhandene Installation und sichert deren Konfiguration in den Benutzerordner', () => {
-    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-upd-'));
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-upd-'));
     const ort = paket(join(wurzel, 'quelle')), ziel = join(wurzel, 'ziel'), heim = join(wurzel, 'heim');
     mkdirSync(ziel); mkdirSync(heim);
-    writeFileSync(join(ziel, 'werkbank.config.json'), '{"modus":"home","rechner":"alt"}');
+    writeFileSync(join(ziel, 'pavo.config.json'), '{"modus":"home","rechner":"alt"}');
     writeFileSync(join(ziel, 'ueberbleibsel.txt'), 'alt');
-    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(heim, { WERKBANK_ZIEL: ziel, WERKBANK_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(heim, { PAVO_ZIEL: ziel, PAVO_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
     expect(lauf.status).toBe(0);
-    expect(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8')).toBe('{"modus":"home","rechner":"alt"}');
+    expect(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8')).toBe('{"modus":"home","rechner":"alt"}');
     expect(existsSync(join(ziel, 'server/server.mjs'))).toBe(true);
     expect(existsSync(join(ziel, 'ueberbleibsel.txt'))).toBe(false);
     expect(existsSync(`${ziel}.neu`)).toBe(false);
+  });
+  // Umbenennung in PAVO (0.10.0): eine Installation als "BPMN-Werkbank" laeuft nach dem Update unveraendert weiter
+  const altKonfig = { modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'altes-modell' } };
+  const liesKonfig = (ort: string, heim: string, mehr: Record<string, string> = {}) =>
+    JSON.parse(spawnSync('node', ['-e', `import(${JSON.stringify(join(ort, 'server/server.mjs'))}).then((m) => console.log(JSON.stringify(m.ladeKonfig())))`], { env: umgebung(heim, mehr), encoding: 'utf8' }).stdout);
+
+  it('liest die Konfiguration aus ~/.bpmn-werkbank weiter, solange sie nicht umgezogen ist', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-umb-lesen-'));
+    const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
+    mkdirSync(join(heim, '.bpmn-werkbank'), { recursive: true });
+    const rechner = spawnSync('node', ['-e', `import(${JSON.stringify(join(ort, 'server/server.mjs'))}).then((m) => console.log(m.rechnerName()))`], { encoding: 'utf8' }).stdout.trim();
+    writeFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), JSON.stringify({ ...altKonfig, rechner }));
+    expect(liesKonfig(ort, heim)).toMatchObject({ modus: 'home', fehler: [], modell: { name: 'altes-modell' } });
+    // Die alte Umgebungsvariable gilt weiter
+    const anderswo = join(wurzel, 'eigene.json');
+    writeFileSync(anderswo, JSON.stringify({ ...altKonfig, rechner, modell: { ...altKonfig.modell, name: 'ueber-variable' } }));
+    expect(liesKonfig(ort, heim, { WERKBANK_CONFIG: anderswo })).toMatchObject({ modus: 'home', modell: { name: 'ueber-variable' } });
+  });
+
+  it('zieht beim Einrichten die Konfiguration aus ~/.bpmn-werkbank nach ~/.pavo um', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-umb-einr-'));
+    const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
+    mkdirSync(join(heim, '.bpmn-werkbank'), { recursive: true });
+    writeFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), JSON.stringify(altKonfig));
+    const lauf = spawnSync('node', [join(ort, 'server/einrichten.mjs')], { env: umgebung(heim), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    const neu = JSON.parse(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8'));
+    expect(neu).toMatchObject({ modus: 'home', modell: { name: 'altes-modell' } });
+    expect(neu.rechner).toBeTruthy();
+    expect(existsSync(join(heim, '.bpmn-werkbank/werkbank.config.json'))).toBe(false);
+    expect(existsSync(join(heim, '.bpmn-werkbank/werkbank.config.json.alt'))).toBe(true);
+    expect(liesKonfig(ort, heim)).toMatchObject({ modus: 'home', fehler: [] });
+  });
+
+  it('uebernimmt bei der Installation Konfiguration, entfernt alte Installation und alten Starter', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-umb-inst-'));
+    const ort = paket(join(wurzel, 'quelle')), heim = join(wurzel, 'heim'), schreibtisch = join(heim, 'Desktop');
+    const ziel = join(heim, 'Applications/PAVO'), altziel = join(heim, 'Applications/BPMN-Werkbank');
+    mkdirSync(join(altziel, 'server'), { recursive: true }); mkdirSync(schreibtisch, { recursive: true }); mkdirSync(join(heim, '.bpmn-werkbank'));
+    writeFileSync(join(altziel, 'server/server.mjs'), '// alt');
+    writeFileSync(join(schreibtisch, 'BPMN-Werkbank.command'), `exec "${altziel}/start.command"`);
+    writeFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), JSON.stringify(altKonfig));
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(heim), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    expect(JSON.parse(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8'))).toMatchObject({ modell: { name: 'altes-modell' } });
+    expect(existsSync(join(heim, '.bpmn-werkbank'))).toBe(false);
+    expect(existsSync(altziel)).toBe(false);
+    expect(existsSync(join(schreibtisch, 'BPMN-Werkbank.command'))).toBe(false);
+    expect(existsSync(join(schreibtisch, 'PAVO.command'))).toBe(true);
+    expect(existsSync(join(ziel, 'server/server.mjs'))).toBe(true);
+  });
+
+  it('nimmt die Konfiguration aus dem alten Programmordner und laesst ein Paket darin unberuehrt', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'pavo-umb-paket-'));
+    const heim = join(wurzel, 'heim'), altziel = join(heim, 'Applications/BPMN-Werkbank');
+    const ort = paket(join(altziel, 'neues-paket'));
+    writeFileSync(join(altziel, 'werkbank.config.json'), JSON.stringify(altKonfig));
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(heim, { PAVO_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    expect(JSON.parse(readFileSync(join(heim, '.pavo/pavo.config.json'), 'utf8'))).toMatchObject({ modell: { name: 'altes-modell' } });
+    expect(existsSync(join(ort, 'server/server.mjs'))).toBe(true);
+    expect(existsSync(join(heim, 'Applications/PAVO/server/server.mjs'))).toBe(true);
   });
 });

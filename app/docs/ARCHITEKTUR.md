@@ -1,4 +1,4 @@
-# BPMN-Werkbank: Beschreibung für die Architektur
+# PAVO: Beschreibung für die Architektur
 
 Dieses Dokument beschreibt das Werkzeug so, dass es sich in eine bestehende Architektur einordnen lässt: Zweck, Bausteine, Schnittstellen, Datenflüsse, Betrieb und Grenzen. Details zur Entstehung stehen in [PLAN.md](PLAN.md).
 
@@ -13,7 +13,7 @@ Dieses Dokument beschreibt das Werkzeug so, dass es sich in eine bestehende Arch
 | Datenhaltung | keine. Prozesse liegen nur im Arbeitsspeicher des Browsers; gespeichert wird durch Export |
 | Konfiguration | eine JSON-Datei im Benutzerordner, an den Rechner gebunden |
 | Abhängigkeiten zur Laufzeit | keine Pakete; Bibliotheken sind in `dist/` gebündelt |
-| Quelle | `app/` (Werkbank), `enterprise-agent/` (Agent) |
+| Quelle | `app/` (PAVO), `enterprise-agent/` (Agent) |
 
 ## Einordnung
 
@@ -27,7 +27,7 @@ Enterprise                                         DP Home
    (Markdown mit JSON-Block)                            HTTPS / HTTP lokal
              │                                                  │
 ┌────────────▼──────────────────────────────────────────────────┴──────────────┐
-│ BPMN-Werkbank (Browser + lokaler Server auf 127.0.0.1)                        │
+│ PAVO (Browser + lokaler Server auf 127.0.0.1)                        │
 │ prüfen → BPMN erzeugen → anzeigen → bearbeiten → analysieren → exportieren    │
 └────────────┬──────────────────────────────┬──────────────────────────┬───────┘
         .bpmn-Datei                    HTTP lokal / MCP             Webhook
@@ -59,10 +59,10 @@ Ein Grundsatz trägt die Architektur: **Das Sprachmodell liefert nur strukturier
 | Betriebsart | Voraussetzung | Verbindungen nach außen | Gespräch führt |
 |---|---|---|---|
 | `enterprise` (Vorgabe) | keine | keine | der Copilot-Agent; Übergabe per Datei oder Kopierweg |
-| `flow` | Konfiguration mit Flow-Adresse, Node.js | an den Power-Automate-Flow im eigenen Mandanten | die Werkbank über den Flow |
-| `home` | Konfiguration mit Modell, Node.js | an das eingetragene Modell; bei OpenRouter verlassen Inhalte den Rechner | die Werkbank über das Modell |
+| `flow` | Konfiguration mit Flow-Adresse, Node.js | an den Power-Automate-Flow im eigenen Mandanten | PAVO über den Flow |
+| `home` | Konfiguration mit Modell, Node.js | an das eingetragene Modell; bei OpenRouter verlassen Inhalte den Rechner | PAVO über das Modell |
 
-`home` und `flow` gelten nur, wenn die Konfiguration den Namen dieses Rechners trägt. Fehlt die Datei, fehlt der Name oder passt er nicht, läuft die Werkbank als `enterprise`. Die aktive Betriebsart steht dauerhaft in der Oberfläche.
+`home` und `flow` gelten nur, wenn die Konfiguration den Namen dieses Rechners trägt. Fehlt die Datei, fehlt der Name oder passt er nicht, läuft PAVO als `enterprise`. Die aktive Betriebsart steht dauerhaft in der Oberfläche.
 
 ## Datenformate
 
@@ -97,7 +97,7 @@ Eingabe der drei Rechenaufrufe: `{"text": "<Markdown oder JSON>"}`. Anfragen nur
 Eintrag für einen MCP-Client:
 
 ```json
-{ "mcpServers": { "bpmn-werkbank": { "command": "node", "args": ["<Installationsordner>/server/mcp.mjs"] } } }
+{ "mcpServers": { "pavo": { "command": "node", "args": ["<Installationsordner>/server/mcp.mjs"] } } }
 ```
 
 ### Ausgehend
@@ -110,14 +110,14 @@ Eintrag für einen MCP-Client:
 
 ### Dateien
 
-Import und Export über den Browser. Die Werkbank liest und schreibt selbst keine Dateien außer der Konfiguration bei der Einrichtung.
+Import und Export über den Browser. PAVO liest und schreibt selbst keine Dateien außer der Konfiguration bei der Einrichtung.
 
 ## Datenflüsse
 
-1. **Aufnehmen (Enterprise):** Nutzer ↔ Copilot-Agent → Markdown-Datei → Werkbank prüft → Diagramm.
-2. **Aufnehmen (Home, Flow):** Nutzer ↔ Assistent der Werkbank ↔ Server ↔ Modell oder Flow → geprüftes Ergebnis → Diagramm.
+1. **Aufnehmen (Enterprise):** Nutzer ↔ Copilot-Agent → Markdown-Datei → PAVO prüft → Diagramm.
+2. **Aufnehmen (Home, Flow):** Nutzer ↔ Assistent von PAVO ↔ Server ↔ Modell oder Flow → geprüftes Ergebnis → Diagramm.
 3. **Anpassen:** Formular in der Seitenleiste, oder Änderungswunsch über Assistent bzw. Kopierweg. Jede Änderung läuft durch die Prüfung und ist rückgängig zu machen.
-4. **Analysieren:** Kennzahlen berechnet die Werkbank ohne Modell. Bewertung, Befunde und Soll-Prozess kommen vom Agenten oder Assistenten als `analyse-json/1`; die Werkbank zeigt Ist und Soll und erzeugt den Report (HTML).
+4. **Analysieren:** Kennzahlen berechnet PAVO ohne Modell. Bewertung, Befunde und Soll-Prozess kommen vom Agenten oder Assistenten als `analyse-json/1`; PAVO zeigt Ist und Soll und erzeugt den Report (HTML).
 5. **Bestand übernehmen:** vorhandene `.bpmn`-Datei (etwa aus ARIS) wird in `prozess-json/1` zurückgelesen und ist danach bearbeitbar und analysierbar.
 
 Kein Ergebnis eines Modells wird ungeprüft übernommen. Scheitert die Prüfung, fordert der Assistent höchstens zweimal eine Korrektur an.
@@ -142,9 +142,9 @@ Einstufung der Daten: Prozessbeschreibungen können interne Abläufe enthalten. 
 | Thema | Angabe |
 |---|---|
 | Installation | Zip mit `installieren.*` oder von GitHub mit `node scripts/einspielen.mjs`; siehe [INSTALLATION.md](INSTALLATION.md) |
-| Installationsort | Windows `%LOCALAPPDATA%\BPMN-Werkbank`, macOS/Linux `~/Applications/BPMN-Werkbank` |
-| Konfiguration | `~/.bpmn-werkbank/werkbank.config.json`; Vorrang hat die Umgebungsvariable `WERKBANK_CONFIG` |
-| Umgebungsvariablen | `PORT`, `WERKBANK_CONFIG`, `WERKBANK_SCHLUESSEL`, `WERKBANK_FLOW_ZEIT` |
+| Installationsort | Windows `%LOCALAPPDATA%\PAVO`, macOS/Linux `~/Applications/PAVO` |
+| Konfiguration | `~/.pavo/pavo.config.json`; Vorrang hat die Umgebungsvariable `PAVO_CONFIG` |
+| Umgebungsvariablen | `PORT`, `PAVO_CONFIG`, `PAVO_SCHLUESSEL`, `PAVO_FLOW_ZEIT` |
 | Start, Stopp | `start.*` bzw. Starter auf dem Desktop; Beenden durch Schließen des Serverfensters. Kein Dienst, kein Autostart |
 | Update | neu installieren; die Konfiguration bleibt |
 | Protokoll | Ausgabe im Serverfenster, keine Protokolldatei |
@@ -156,7 +156,7 @@ Einstufung der Daten: Prozessbeschreibungen können interne Abläufe enthalten. 
 
 - **Anderes Sprachmodell:** jede Schnittstelle im OpenAI-Format; nur die Konfiguration ändert sich.
 - **Firmen-KI ohne Flow:** Azure OpenAI spricht fast dasselbe Format wie der vorhandene Modellweg; ein eigener Adapter ist nicht gebaut.
-- **Weitere Abnehmer:** über die lokale HTTP-Schnittstelle, MCP oder n8n, ohne Eingriff in die Werkbank.
+- **Weitere Abnehmer:** über die lokale HTTP-Schnittstelle, MCP oder n8n, ohne Eingriff in PAVO.
 - **Weitere Prüfregeln:** `src/regeln.ts`; sie wirken in App, Schnittstelle, MCP und Agentenprüfer zugleich.
 - **Andere Methodik des Agenten:** `enterprise-agent/skills/`; der Assistent im Home-Setup übernimmt die Texte unverändert.
 

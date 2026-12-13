@@ -557,7 +557,7 @@ function zeichneEinstellungen(): void {
     } catch { alert(t('einstellungen.import_fehler')); }
   } });
   const exportiere = () => {
-    const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(e, null, 2)], { type: 'application/json' })), download: 'bpmn-werkbank-einstellungen.json' });
+    const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(e, null, 2)], { type: 'application/json' })), download: 'pavo-einstellungen.json' });
     link.click();
     URL.revokeObjectURL(link.href);
   };

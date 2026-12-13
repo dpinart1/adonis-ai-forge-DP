@@ -547,7 +547,7 @@ try {
   pruefe(sichtbar, 'Schmale Ansicht: eingepasstes Diagramm folgt der Groessenaenderung nicht');
   await seite.screenshot({ path: join(ausgabe, `${art}-schmal.png`) });
 
-  // Kopierweg zum Copilot-Agenten: Auftrag kopieren, Antwort einfuegen, pruefen, uebernehmen; die Werkbank sendet dabei nichts
+  // Kopierweg zum Copilot-Agenten: Auftrag kopieren, Antwort einfuegen, pruefen, uebernehmen; PAVO sendet dabei nichts
   await seite.setViewportSize({ width: 1440, height: 900 });
   await kontext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: basis });
   await seite.goto(`${basis}/#assistent`);

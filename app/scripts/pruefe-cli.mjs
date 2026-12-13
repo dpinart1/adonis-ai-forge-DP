@@ -1,5 +1,5 @@
 // Pruefung fuer die Kommandozeile; wird fuer den Agenten zu einer einzelnen Datei gebuendelt (scripts/agent-paket.mjs).
-// Dieselbe Pruefung wie in der Werkbank, damit ein Ergebnis schon beim Agenten auffaellt und nicht erst beim Nutzer.
+// Dieselbe Pruefung wie in PAVO, damit ein Ergebnis schon beim Agenten auffaellt und nicht erst beim Nutzer.
 //   node pruefe.mjs <prozess.md|.json>
 //   node pruefe.mjs <analyse.md|.json> <ist-prozess.md|.json>
 import { readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ if (roh && istAnalyse(roh)) {
     const ist = istRoh ? pruefe(istRoh) : null;
     if (ist && !ist.prozess) fehler.push(`Der Ist-Prozess ${istDatei} ist selbst fehlerhaft: ${ist.befunde.filter((b) => b.art === 'fehler').map(satz).join(' ')}`);
     if (ist?.prozess) {
-      // Fuer den Agenten sind auch die Abweichungen Fehler, ueber die die Werkbank nur hinweist: Er kann sie beheben.
+      // Fuer den Agenten sind auch die Abweichungen Fehler, ueber die PAVO nur hinweist: Er kann sie beheben.
       const e = pruefeAnalyse(roh, ist.prozess);
       nimm(e.befunde, (b) => b.code !== 'analyse_anderer_prozess');
       if (e.analyse) umfang = `${e.analyse.bewertung.length} Bewertungen, ${e.analyse.befunde.length} Befunde, ${e.analyse.massnahmen.length} Massnahmen, Soll-Prozess ${e.analyse.soll ? 'vorhanden' : 'fehlt'}`;

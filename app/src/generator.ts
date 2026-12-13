@@ -120,7 +120,7 @@ export function erzeuge(p: Prozess): string {
   // ---------- Modell ----------
   const z: string[] = [];
   z.push('<?xml version="1.0" encoding="UTF-8"?>');
-  z.push('<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="BPMN-Werkbank" exporterVersion="prozess-json/1">');
+  z.push('<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="PAVO" exporterVersion="prozess-json/1">');
   z.push(`  <bpmn:collaboration id="Kollaboration_1" name="${esc(p.name)}">`);
   if (p.zusammenfassung) z.push(`    <bpmn:documentation>${esc(p.zusammenfassung)}</bpmn:documentation>`);
   for (const pool of p.pools) {

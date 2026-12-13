@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Installiert die BPMN-Werkbank aus dem geklonten Repo: bauen, Paket zusammenstellen, in den Benutzerordner
+// Installiert PAVO aus dem geklonten Repo: bauen, Paket zusammenstellen, in den Benutzerordner
 // installieren, Start pruefen. Gedacht fuer die Installation von GitHub, auch durch einen Agenten (Computer Use).
 //   node scripts/einspielen.mjs            -> Betriebsart enterprise (keine Verbindung nach aussen)
 //   node scripts/einspielen.mjs --home     -> zusaetzlich Betriebsart home fuer DIESEN Rechner einrichten
 //   node scripts/einspielen.mjs --flow     -> zusaetzlich Betriebsart flow fuer DIESEN Rechner einrichten
 //   --ohne-bau                             -> vorhandenes dist/ verwenden (kein npm ci, kein Bau)
 // Jede Stufe meldet "OK n/5 ..." oder "FEHLER n/5 ...". Die letzte Zeile beginnt mit "ERGEBNIS " und enthaelt JSON.
-// Das Skript traegt nie einen Schluessel ein und startet die Werkbank nicht dauerhaft.
+// Das Skript traegt nie einen Schluessel ein und startet PAVO nicht dauerhaft.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -19,9 +19,9 @@ const schalter = new Set(process.argv.slice(2));
 const unbekannt = [...schalter].filter((s) => !['--home', '--flow', '--ohne-bau'].includes(s));
 const art = schalter.has('--home') ? 'home' : schalter.has('--flow') ? 'flow' : null;
 const windows = process.platform === 'win32';
-const ziel = windows ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'BPMN-Werkbank')
-  : process.env.WERKBANK_ZIEL ?? join(homedir(), 'Applications', 'BPMN-Werkbank');
-const port = Number(process.env.WERKBANK_PRUEFPORT) || 4789;
+const ziel = windows ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'PAVO')
+  : process.env.PAVO_ZIEL ?? join(homedir(), 'Applications', 'PAVO');
+const port = Number(process.env.PAVO_PRUEFPORT) || 4789;
 const ergebnis = { ok: false, version: null, ort: ziel, modus: null, konfigFehler: [], stufe: 0 };
 
 function ende(stufe, text) {
@@ -53,8 +53,8 @@ if (schalter.has('--ohne-bau')) {
 }
 
 // 3 Paket zusammenstellen und installieren (derselbe Weg wie beim Zip: installieren.command oder installieren.bat)
-const lager = mkdtempSync(join(tmpdir(), 'werkbank-einspielen-'));
-const ordner = join(lager, 'bpmn-werkbank');
+const lager = mkdtempSync(join(tmpdir(), 'pavo-einspielen-'));
+const ordner = join(lager, 'pavo');
 try { ergebnis.version = stelleZusammen(app, ordner); } catch (f) { ende(3, `Paket laesst sich nicht zusammenstellen: ${f.message}`); }
 if (windows) lauf(3, 'cmd', ['/c', join(ordner, 'installieren.bat')]);
 else lauf(3, 'bash', [join(ordner, 'installieren.command')]);
@@ -80,8 +80,8 @@ try {
   });
   status = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json();
   const seite = await fetch(`http://127.0.0.1:${port}/`);
-  if (!seite.ok || !(await seite.text()).includes('BPMN-Werkbank')) throw new Error('Startseite fehlt');
-} catch (f) { server.kill(); ende(5, `${f.message} (Port ${port}; anderer Port ueber WERKBANK_PRUEFPORT)`); }
+  if (!seite.ok || !(await seite.text()).includes('PAVO')) throw new Error('Startseite fehlt');
+} catch (f) { server.kill(); ende(5, `${f.message} (Port ${port}; anderer Port ueber PAVO_PRUEFPORT)`); }
 server.kill();
 ergebnis.modus = status.modus; ergebnis.konfigFehler = status.konfigFehler ?? [];
 if (status.version !== ergebnis.version) ende(5, `Server meldet Version ${status.version}, erwartet ${ergebnis.version}`);

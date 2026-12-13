@@ -84,7 +84,7 @@ for (const [, n] of texte.matchAll(/Skill `([a-z-]+)`/g)) pruefe(skillNamen.incl
 for (const n of skillNamen) pruefe(anweisungen.includes(`\`${n}\``), `Skill ${n} wird in den Anweisungen nicht genannt`);
 for (const b of ['color.png', 'outline.png']) pruefe(existsSync(join(paket, b)), `${b} fehlt`);
 
-// Das gebuendelte Pruefskript muss dasselbe sagen wie die Werkbank: Testfaelle gut, kaputte Datei schlecht.
+// Das gebuendelte Pruefskript muss dasselbe sagen wie PAVO: Testfaelle gut, kaputte Datei schlecht.
 const skript = join(ausgabe, 'scripts/pruefe.mjs');
 const laeuft = (...args) => { try { return { code: 0, text: execFileSync('node', [skript, ...args], { encoding: 'utf8' }) }; } catch (e) { return { code: e.status, text: String(e.stdout) }; } };
 const faelle = join(app, 'tests/faelle');
