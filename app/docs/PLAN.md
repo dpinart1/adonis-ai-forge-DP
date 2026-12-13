@@ -111,6 +111,14 @@ Codex hat den Stand `ebb732e` über den PR geprüft (Cloud-Review, nicht das lok
 
 Die übrigen Punkte des Prüfauftrags (Bericht über gescheiterte Angriffe, Lücken in den Tests, Verbesserungsvorschläge) hat das Cloud-Review nicht geliefert; dafür bleibt der lokale Lauf nach `docs/CODEX-PRUEFAUFTRAG.md`.
 
+## Installation und Erkennung des Rechners (0.7.0)
+
+- Ein Paket für alle Rechner. `installieren.bat` / `installieren.command` kopiert es in den Benutzerordner und legt einen Starter auf den Desktop; ohne Administratorrechte.
+- Vorgabe ist überall Enterprise. Home gilt nur, wenn die Konfiguration `"modus": "home"` trägt **und** für genau diesen Rechner ausgestellt ist (`"rechner"`, verglichen ohne Domänenteil und Groß-/Kleinschreibung). `home-einrichten` legt sie unter `~/.bpmn-werkbank/` an und trägt den Rechnernamen ein.
+- Eine auf einen anderen Rechner kopierte Konfiguration schaltet dort nichts frei; die App nennt den Grund unter „Sprachmodell“.
+- Geprüft: Tests, Beißprobe (Prüfung ausgeschaltet: drei Tests rot) und ein Durchlauf am Zip unter Linux (installieren, Enterprise, home-einrichten, Home, fremder Rechnername, erneute Installation). Nicht geprüft: die `.bat`-Dateien unter Windows und der Doppelklick unter macOS (Gatekeeper).
+- Grenze: Der Rechnername ist eine Sicherung gegen versehentliches Kopieren, kein Schutz gegen jemanden, der die Datei absichtlich anpasst.
+
 ## Offene Punkte
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.
