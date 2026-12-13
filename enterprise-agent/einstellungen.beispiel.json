@@ -1,0 +1,8 @@
+{
+  "ordnerUrl": "https://contoso.sharepoint.com/sites/Prozesse/Freigegebene%20Dokumente/Prozessanalyst",
+  "appId": "00000000-0000-0000-0000-000000000000",
+  "organisation": "Name der Organisation",
+  "websiteUrl": "https://www.example.com",
+  "privacyUrl": "https://www.example.com/privacy",
+  "termsOfUseUrl": "https://www.example.com/terms"
+}
