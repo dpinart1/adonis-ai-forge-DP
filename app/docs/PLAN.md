@@ -97,6 +97,20 @@ Eine eigene Prüfsitzung ohne Schreibrechte hat den Stand `5167e3f` gelesen, ges
 
 Vorschläge der Prüfsitzung, noch nicht gebaut: Gerüst mit vier Feldern für die erste Beschreibung (Auslöser, Beteiligte, Schritte, Ergebnis), im Enterprise-Setup als „Text für Copilot kopieren“; Befund in der Prüfliste öffnet das passende Feld im Formular; Namen direkt in der Schrittliste ändern; Änderungen des Assistenten im Diagramm markieren; Arbeitsstand lokal sichern (widerspricht der Entscheidung, keine Prozessdaten im Browser zu halten).
 
+## Codex-Review
+
+Codex hat den Stand `ebb732e` über den PR geprüft (Cloud-Review, nicht das lokale Profil `dp_lesen`) und fünf Befunde gemeldet. Alle sind am Code bestätigt und behoben, jeweils mit Test:
+
+| Befund | Behebung |
+|---|---|
+| Hoch: Fehlerereignis im Antwortstrom (Status 200) trug den Anbietertext samt Schlüssel in den Browser | Der Server liest den Strom zeilenweise und ersetzt Fehlerereignisse durch eine Kennung aus festem Zeichenvorrat; der Text steht geschwärzt auf der Konsole |
+| Gleiche XML-Kennung für Ereignisdefinition und einen Schritt `x_nachricht` (ebenso `x_di`) | Abgeleitete Kennungen tragen einen Punkt, der in Schritt-IDs nicht erlaubt ist |
+| Nachricht zwischen zwei zugeklappten Beteiligten ließ den Generator abstürzen | wird gezeichnet |
+| Inklusive, ereignisbasierte und komplexe Gateways wurden beim Zurücklesen stillschweigend zu Entweder-oder | eigener Hinweis mit Anzahl, Qualitätsurteil „Nachbesserung empfohlen“; das Modell bleibt bearbeitbar |
+| Analyse blieb nach einer Prozessänderung gültig | Analyse gilt als veraltet, Report und Versand an n8n sind gesperrt; „Rückgängig“ auf den analysierten Stand hebt das auf |
+
+Die übrigen Punkte des Prüfauftrags (Bericht über gescheiterte Angriffe, Lücken in den Tests, Verbesserungsvorschläge) hat das Cloud-Review nicht geliefert; dafür bleibt der lokale Lauf nach `docs/CODEX-PRUEFAUFTRAG.md`.
+
 ## Offene Punkte
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.
@@ -105,7 +119,7 @@ Vorschläge der Prüfsitzung, noch nicht gebaut: Gerüst mit vier Feldern für d
 - Der Assistent (Home) ist nur gegen ein Stellvertreter-Modell mit festen Antworten geprüft. Ob ein lokales Modell die langen Anweisungen (rund 30.000 Zeichen) einhält und gültiges JSON liefert, ist nicht belegt.
 - Unterlagen für den Assistenten nur als Text (`.md`, `.txt`, `.json`, `.csv`, `.bpmn`); PDF und Word nicht.
 - Die Modellierungsregeln sind Heuristiken; die Namensregeln sind auf deutsche Benennung ausgelegt.
-- Die Gegenprüfung durch Codex steht aus: Codex ist in der Bauumgebung nicht installiert und nicht angemeldet. Der fertige Auftrag dafür liegt in `docs/CODEX-PRUEFAUFTRAG.md` (lokal auf DP Home, Profil `dp_lesen`). Ersatzweise hat eine getrennte Prüfsitzung den Stand gelesen und angegriffen; ihre Befunde stehen im Abschnitt „Getrennte Prüfung“.
+- Codex hat über den PR geprüft (Abschnitt „Codex-Review“). Der ausführliche lokale Lauf nach `docs/CODEX-PRUEFAUFTRAG.md` (DP Home, Profil `dp_lesen`) steht aus. Ersatzweise hat eine getrennte Prüfsitzung den Stand gelesen und angegriffen; ihre Befunde stehen im Abschnitt „Getrennte Prüfung“.
 - n8n ist gegen einen Stellvertreter-Webhook geprüft, nicht gegen eine n8n-Instanz. Der MCP-Server ist über das Protokoll geprüft, nicht in einem bestimmten Client.
 - ARIS als Quelle: Das Zurücklesen ist mit den Modellen dieses Repos und mit erzeugten Dateien geprüft, nicht mit einem echten ARIS-Export.
 - Der Agent ist nicht in einem Microsoft-365-Mandanten erprobt. Geprüft sind die dokumentierten Grenzen des Pakets und ein Durchlauf, in dem ein Claude-Modell den Agenten mit den Skills gespielt hat. Offen sind: Laden des Pakets, Verhalten des Copilot-Modells, Ausführen des Prüfskripts in der Skill-Sandbox, Bereitstellen der Datei zum Herunterladen.
