@@ -3,3 +3,5 @@ declare module 'bpmn-moddle' {
     fromXML(xml: string): Promise<{ rootElement: unknown; warnings: unknown[] }>;
   }
 }
+declare module 'diagram-js-minimap';
+declare module '*.md?raw' { const text: string; export default text; }

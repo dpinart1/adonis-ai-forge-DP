@@ -1,8 +1,42 @@
 # BPMN-Werkbank
 
-Lokale App, die aus einer Prozessbeschreibung ein BPMN-2.0-Modell berechnet und anzeigt: Zoom, Verschieben und eine Seitenleiste, die das angeklickte Element beschreibt. Sie läuft nur auf dem eigenen Rechner und baut keine Verbindung nach außen auf.
+Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.3.0, Slices S1 (Viewer), S2 (Import und Export) und S3 (Bestand einlesen und bearbeiten). Assistent und Analyse mit Sprachmodell folgen, siehe [docs/PLAN.md](docs/PLAN.md).
+Stand: Version 0.6.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md).
+
+## Zwei Betriebsarten
+
+| | Enterprise (Vorgabe) | Home |
+|---|---|---|
+| Auslöser | keine `werkbank.config.json` | `werkbank.config.json` mit `"modus": "home"` |
+| Gespräch und Analyse | Copilot-Agent „Prozessanalyst“ (`../enterprise-agent/`), Ergebnis als Datei oder eingefügter Text | Assistent in der App, über lokales Modell oder OpenRouter |
+| Verbindung nach außen | keine | nur zum eingetragenen Modell und Webhook; außerhalb des Rechners nur `https`, dauerhaft angezeigt |
+| Ergebnis | Prozess-JSON `prozess-json/1`, Analyse `analyse-json/1` | dasselbe Format, dieselben Anweisungen und Skills |
+
+Der Assistent verwendet die Texte des Agenten unverändert (`../enterprise-agent/anweisungen.md`, `skills/`, `prompts/`), ergänzt um `prompts/home-vorspann.md`. Jede Ausgabe mit JSON-Block prüft die Werkbank; besteht sie nicht, geht die Fehlerliste zurück an das Modell (höchstens zwei Korrekturrunden). Der Schlüssel eines Anbieters steht nur in `werkbank.config.json` oder der Umgebungsvariable `WERKBANK_SCHLUESSEL`; der Browser spricht ausschließlich mit dem eigenen Server.
+
+## Oberfläche
+
+- **Start:** fünf Schritte vom erzählten Ablauf zum geprüften Modell, je nach Betriebsart.
+- **Modell:** Diagramm mit Suche (`/`), Pfad hervorheben, Übersichtskarte, Zoom (`+`, `−`, `0`, `1`), Vollbild. Darunter die Tafel mit Überblick, Schrittliste, Beteiligten, Nachrichten und Prüfung; jede Zeile springt ins Diagramm. Rechts Beschreibung und Bearbeitung des gewählten Elements.
+- **Assistent** (Home): Prozess erzählen, Unterlagen auswerten, analysieren, ändern.
+- **Analyse:** Kennzahlen sofort, Bewertung, Befunde, Maßnahmen, Ist/Soll, Report.
+- **Import & Export:** Datei öffnen oder Text einfügen; BPMN, Prozess-JSON, Steckbrief, SVG, PNG, Report.
+- **Verbindungen:** Sprachmodell, lokale Schnittstelle und MCP, n8n.
+
+## Prüfung gegen Modellierungsregeln
+
+`src/regeln.ts` prüft ohne Sprachmodell, was sich aus dem Leitfaden und den Review-Kriterien des Ausgangsprojekts auf Standard-BPMN übertragen lässt: Platzhalternamen, Aufgaben aus einem Wort, Entscheidungen ohne Frage, mehr als fünf Ausgänge, Entscheidungsketten, doppelte Namen, unerklärte Abkürzungen, parallele Teilung ohne Zusammenführung, Beschreibung gleich Name, vermutete personenbezogene Daten (E-Mail, IBAN, Telefon), sehr große Modelle, fehlender Zweck. Das Ergebnis ist ein Urteil in drei Stufen (Bestanden, Bestanden mit Hinweisen, Nachbesserung empfohlen) mit Sprung zum Schritt. Die Regeln sind Heuristiken und können Fehlalarme liefern.
+
+## Schnittstellen (Node-Server)
+
+| Weg | Zweck |
+|---|---|
+| `POST /api/pruefen`, `/api/bpmn`, `/api/steckbrief` | andere Programme auf dem Rechner lassen prüfen und rechnen; Eingabe `{"text": "…"}` |
+| `node server/mcp.mjs` | MCP-Server (stdio) mit `format_lesen`, `prozess_pruefen`, `analyse_pruefen`, `bpmn_erzeugen`, `steckbrief_erzeugen` |
+| `POST /api/n8n` (Home) | schickt Prozess oder Analyse an den in der Konfiguration hinterlegten Webhook |
+
+Der Server bindet an `127.0.0.1`, nimmt nur Anfragen an die eigene Adresse an (Schutz vor DNS-Rebinding) und weist schreibende Aufrufe ab, die eine fremde Webseite auslöst (Herkunftsprüfung, nur `application/json`).
 
 ## Ablauf
 
@@ -51,7 +85,7 @@ Die Startdatei baut das Paket beim ersten Mal (dafür ist Node.js ≥ 20 nötig)
 
 - **Datei öffnen** oder Datei auf die Fläche ziehen: Prozessbeschreibung (`.md`, `.json`, `.txt`) oder fertiges BPMN (`.bpmn`, `.xml`, Beispiele in `../Create_BPMN/`).
 - Fehler in der Prozessbeschreibung verhindern das Modell und werden einzeln aufgelistet. Hinweise (etwa eine fehlende Beschreibung) erscheinen über dem Diagramm, das Modell entsteht trotzdem.
-- Mausrad zoomt, Ziehen verschiebt, **Einpassen** zeigt das ganze Modell.
+- Mausrad zoomt, Ziehen verschiebt, **Einpassen** zeigt das ganze Modell. Werkzeuge dafür liegen oben rechts im Diagramm.
 - Klick auf ein Element zeigt rechts Typ, Pool, Lane, Beschreibung, Vorgänger und Nachfolger. Ein Klick auf einen Vorgänger oder Nachfolger springt dorthin.
 - Sprache (DE/EN) und Darstellung (Hell/Dunkel/System) stehen im Kopf, alles Weitere unter **Einstellungen**.
 
@@ -63,11 +97,12 @@ Gespeichert werden nur die Einstellungen (im Browser). Geladene Modelle bleiben 
 npm install
 npm run dev        # Entwicklungsserver mit Neuladen
 npm test           # Prüfung und Generator
-npm run check      # Typen, Sprachdateien, Farbwerte, Tests, BPMN-Schema, Bau, Agentenpaket, Abnahme im Browser
+npm run check      # Typen, Sprachdateien, Farbwerte, Tests, BPMN-Schema, Bau, Agentenpaket, Auslieferungspaket, Abnahme im Browser
+npm run paket      # nur das Auslieferungspaket bauen und ohne Installation ausprobieren (paket/*.zip)
 node scripts/agent-paket.mjs   # nur das Paket des Agenten bauen und pruefen
 ```
 
-Die Abnahme im Browser (`tests/e2e.mjs`) braucht Playwright und lädt alle Beispielmodelle aus `../Create_BPMN/`. Ohne Playwright meldet `check` sie ausdrücklich als ausgelassen.
+Die Abnahme im Browser braucht Playwright: `tests/e2e.mjs` (Enterprise, gegen beide Server, lädt alle Beispielmodelle aus `../Create_BPMN/`) und `tests/e2e-home.mjs` (Home, gegen ein Stellvertreter-Modell auf `127.0.0.1`). Ohne Playwright meldet `check` sie ausdrücklich als ausgelassen.
 
 | Ort | Inhalt |
 |---|---|
@@ -81,7 +116,11 @@ Die Abnahme im Browser (`tests/e2e.mjs`) braucht Playwright und lädt alle Beisp
 | `src/i18n/` | Texte, `de.json` ist Leitfassung |
 | `src/glossar.json` | Glossar BPMN, je Eintrag Deutsch und Englisch |
 | `design-tokens.json` | alle Farben, Abstände, Schriftgrößen, Schatten |
-| `server/` | `server.mjs` (Node) und `server.py` (Ausweichweg) |
+| `src/regeln.ts`, `src/steckbrief.ts` | Modellierungsregeln, Steckbrief als Markdown |
+| `src/tafel.ts`, `src/symbole.ts` | Tafel unter dem Diagramm, BPMN-Symbole |
+| `src/assistent.ts`, `src/verbindung.ts` | Assistent (Home), Betriebsart und Verbindungsseiten |
+| `server/` | `server.mjs` (Node: Auslieferung, Schnittstelle, Modell, n8n), `server.py` (Ausweichweg), `mcp.mjs`, `kern-quelle.mjs` (Rechenkern, wird zu `kern.mjs` gebündelt) |
+| `scripts/paket.mjs` | Auslieferungspaket |
 
 ## Grenzen des Layouts
 

@@ -354,6 +354,137 @@ try {
   await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('wohngeld'));
   pruefe(await seite.isHidden('#sicht'), 'Neuer Prozess behaelt die alte Analyse');
 
+
+  // ---------- Orientierung, Lesehilfen, Tafel, Import und Export ----------
+  const rohSchluessel = /\b(menue|modell|tafel|assistent|daten|start|verbindung|schnitt|n8n|analyse|steckbrief|pruef|bearbeiten|detail)\.[a-z][a-z_0-9]+\b/;
+  pruefe(await seite.locator('.menue-punkt').count() === 10 && await seite.locator('.menue-gruppe').count() === 4, 'Seitenleiste hat nicht zehn Punkte in vier Gruppen');
+  pruefe(await seite.locator('.menue-punkt svg').count() === 10, 'Menuepunkte ohne Symbol');
+  for (const [punkt, titel] of [['start', 'Start'], ['assistent', 'Assistent'], ['daten', 'Import & Export'], ['sprachmodell', 'Sprachmodell'], ['schnittstellen', 'API & MCP'], ['n8n', 'n8n'], ['analyse', 'Analyse'], ['modell', 'Modell']]) {
+    await seite.click(`.menue-punkt[data-seite="${punkt}"]`);
+    pruefe(await seite.textContent('#seitentitel') === titel && await seite.isVisible(`#seite-${punkt}`), `Seite ${punkt} oeffnet nicht`);
+    const text = await seite.innerText('main');
+    pruefe(text.trim().length > 40 && !rohSchluessel.test(text), `Seite ${punkt}: leer oder unuebersetzter Schluessel (${rohSchluessel.exec(text)?.[0] ?? ''})`);
+  }
+  // Betriebsart: ohne Konfiguration enterprise, auf beiden Servern; der Assistent ist erklaert statt bedienbar
+  pruefe(await seite.textContent('#kopf-modus') === 'Enterprise' && await seite.isVisible('#marke-assistent'), 'Betriebsart Enterprise wird nicht angezeigt');
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  pruefe(await seite.locator('#chat-eingabe').count() === 0 && (await seite.innerText('#assistent-inhalt')).includes('Prozessanalyst'), 'Assistent ist ohne Sprachmodell bedienbar oder unerklaert');
+  const status = await (await seite.request.get(`${basis}/api/status`)).json();
+  pruefe(status.modus === 'enterprise' && status.modell === null && status.n8n === null, `Status meldet nicht enterprise (${art})`);
+  pruefe((await seite.request.post(`${basis}/api/chat`, { data: { nachrichten: [{ role: 'user', content: 'x' }] } })).status() >= 400, 'Sprachmodell ist ohne Home-Konfiguration erreichbar');
+  await seite.click('.menue-punkt[data-seite="schnittstellen"]');
+  pruefe((await seite.locator('#schnittstellen-inhalt .fehlertext').count() === 1) === (art === 'python'), 'Verfuegbarkeit der lokalen Schnittstelle wird falsch angezeigt');
+  if (art === 'node') {
+    const bpmnApi = await seite.request.post(`${basis}/api/bpmn`, { data: { text: readFileSync(join(faelle2, 'wohngeld_beantragen.md'), 'utf8') } });
+    pruefe(bpmnApi.status() === 200 && (await bpmnApi.json()).bpmn.includes('<bpmn:definitions'), 'Lokale Schnittstelle erzeugt kein BPMN');
+  }
+
+  // Titelzeile und Tafel
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  pruefe(await seite.textContent('#prozessname') === 'Wohngeld beantragen', 'Prozessname steht nicht ueber dem Diagramm');
+  pruefe(await seite.isVisible('#tafel') && (await seite.innerText('.reiter[data-reiter="schritte"]')).includes('21'), 'Tafel fehlt oder zaehlt die Schritte nicht');
+  pruefe((await seite.innerText('#tafel')).includes('Online-Portal'), 'Ueberblick nennt die IT-Systeme nicht');
+  await seite.click('.reiter[data-reiter="schritte"]');
+  pruefe(await seite.locator('#tafel tbody tr').count() === 21 && await seite.locator('#tafel tbody svg').count() === 21, 'Schrittliste unvollstaendig oder ohne BPMN-Symbole');
+  await seite.fill('#tafel-filter', 'bescheid');
+  const gefiltert = await seite.locator('#tafel tbody tr').count();
+  pruefe(gefiltert > 0 && gefiltert < 21, `Filter der Schrittliste wirkt nicht (${gefiltert})`);
+  const zeilenName = await seite.locator('#tafel tbody tr .verweis').first().innerText();
+  await seite.locator('#tafel tbody tr .verweis').first().click();
+  pruefe(await seite.locator('#leinwand .gewaehlt').count() === 1 && (await seite.innerText('#detail h2')) === zeilenName, 'Klick in der Schrittliste waehlt den Schritt nicht im Diagramm');
+  await seite.click('.reiter[data-reiter="beteiligte"]');
+  await seite.locator('#tafel tbody tr button').first().click();
+  pruefe(await seite.locator('#leinwand.fokus-aktiv').count() === 1 && await seite.locator('#leinwand .djs-shape.fokus[data-element-id^="S_"]').count() > 0, 'Rolle hervorheben wirkt nicht');
+  await seite.locator('#tafel tbody tr button[aria-pressed="true"]').click();
+  pruefe(await seite.locator('#leinwand.fokus-aktiv').count() === 0, 'Hervorhebung der Rolle laesst sich nicht aufheben');
+  await seite.click('.reiter[data-reiter="nachrichten"]');
+  pruefe(await seite.locator('#tafel tbody tr').count() === 3, 'Nachrichtenliste unvollstaendig');
+  await seite.click('#tafel-zu');
+  pruefe(await seite.locator('#tafel .tafel-inhalt').count() === 0, 'Tafel laesst sich nicht zuklappen');
+
+  // Modellierungsregeln: Platzhaltername fuehrt zu "Nachbesserung empfohlen" und laesst sich anspringen
+  pruefe((await seite.textContent('#qualitaet-chip')) === 'Bestanden', 'Beispielprozess gilt nicht als bestanden');
+  await seite.locator('#leinwand .djs-shape[data-element-id="S_k_antrag"]').click({ force: true });
+  await seite.fill('#b-name', 'Task 1');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('qualitaet-chip')?.textContent === 'Nachbesserung empfohlen');
+  await seite.click('#qualitaet-chip');
+  pruefe(await seite.getAttribute('.reiter[data-reiter="pruefung"]', 'aria-selected') === 'true' && (await seite.innerText('#pruefliste')).includes('Platzhalternamen'), 'Regelverstoss erscheint nicht in der Pruefung');
+  await seite.locator('#detail').evaluate((d) => { d.scrollTop = 0; });
+  await seite.click('#pruefliste .verweis');
+  pruefe((await seite.innerText('#detail h2')) === 'Task 1', 'Sprung vom Pruefergebnis zum Schritt fehlt');
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction(() => document.getElementById('qualitaet-chip')?.textContent === 'Bestanden');
+
+  // Suche, Pfad, Karte, Zoom, Tasten
+  await seite.fill('#suche', 'bescheid');
+  const trefferText = await seite.textContent('#suche-treffer');
+  pruefe(/^[1-9]\d* Treffer$/.test(trefferText) && await seite.locator('#leinwand.fokus-aktiv').count() === 1, `Suche hebt nichts hervor (${trefferText})`);
+  await seite.press('#suche', 'Enter');
+  pruefe((await seite.innerText('#detail h2')).toLowerCase().includes('bescheid') && /^1 \/ \d+$/.test(await seite.textContent('#suche-treffer')), 'Eingabe springt nicht zum ersten Treffer');
+  await seite.press('#suche', 'Escape');
+  pruefe(await seite.inputValue('#suche') === '' && await seite.locator('#leinwand.fokus-aktiv').count() === 0, 'Esc hebt die Suche nicht auf');
+  await seite.locator('#leinwand .djs-shape[data-element-id="S_k_einreichen"]').click({ force: true });
+  await seite.click('#pfad');
+  const imPfad = await seite.locator('#leinwand .djs-shape.fokus[data-element-id^="S_"]').count();
+  pruefe(imPfad >= 3 && imPfad < 21 && await seite.locator('#leinwand .djs-connection.fokus').count() >= 2, `Pfad hervorheben: ${imPfad} Schritte`);
+  pruefe(await seite.locator('#leinwand .djs-shape.fokus[data-element-id="S_k_antrag"]').count() === 1, 'Pfad enthaelt den Vorgaenger nicht');
+  await seite.click('#pfad');
+  pruefe(await seite.locator('#leinwand.fokus-aktiv').count() === 0, 'Pfad laesst sich nicht abschalten');
+  await seite.click('#karte');
+  pruefe(await seite.isVisible('#leinwand .djs-minimap.open') && await seite.isVisible('#leinwand .bjs-powered-by'), 'Uebersichtskarte fehlt oder verdeckt das bpmn.io-Zeichen');
+  const ueberlappt = await seite.evaluate(() => { const a = document.querySelector('#leinwand .djs-minimap').getBoundingClientRect(), b = document.querySelector('#leinwand .bjs-powered-by').getBoundingClientRect(); return !(a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top); });
+  pruefe(!ueberlappt, 'Uebersichtskarte liegt ueber dem bpmn.io-Zeichen');
+  await seite.click('#karte');
+  pruefe(await seite.isHidden('#leinwand .djs-minimap'), 'Uebersichtskarte laesst sich nicht schliessen');
+  const eingepasst = await seite.textContent('#zoom-wert');
+  await seite.click('#zoom-eins');
+  pruefe(await seite.textContent('#zoom-wert') === '100 %', 'Originalgroesse stellt nicht 100 % ein');
+  await seite.locator('#seitentitel').click();
+  await seite.keyboard.press('0');
+  pruefe(await seite.textContent('#zoom-wert') === eingepasst, 'Taste 0 passt das Diagramm nicht ein');
+  await seite.keyboard.press('/');
+  pruefe(await seite.evaluate(() => document.activeElement?.id === 'suche'), 'Taste / springt nicht in die Suche');
+  await seite.press('#suche', 'Escape');
+
+  // Export: Bild, Steckbrief; Report nur mit Analyse
+  await seite.click('#mehr-export');
+  pruefe(await seite.isVisible('#seite-daten') && await seite.isDisabled('#ex-report'), 'Exportseite oeffnet nicht oder bietet den Report ohne Analyse an');
+  const lade = async (knopf) => { const [d] = await Promise.all([seite.waitForEvent('download'), seite.click(knopf)]); return { name: d.suggestedFilename(), inhalt: readFileSync(await d.path()) }; };
+  const svg = await lade('#ex-svg');
+  const svgBreite = Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg.inhalt.toString('utf8'))?.[1] ?? 0);
+  pruefe(svg.name === 'wohngeld_beantragen.svg' && svgBreite > 800 && svg.inhalt.toString('utf8').includes('Antrag einreichen'), `SVG-Export fehlerhaft (Breite ${svgBreite})`);
+  const png = await lade('#ex-png');
+  pruefe(png.name === 'wohngeld_beantragen.png' && png.inhalt.subarray(1, 4).toString('latin1') === 'PNG' && png.inhalt.length > 20000, `PNG-Export fehlerhaft (${png.inhalt.length} Byte)`);
+  const brief = await lade('#ex-steckbrief');
+  const briefText = brief.inhalt.toString('utf8');
+  pruefe(brief.name === 'wohngeld_beantragen_steckbrief.md' && briefText.includes('# Prozesssteckbrief: Wohngeld beantragen') && briefText.includes('## E Prozessschritte') && briefText.includes('| k_antrag | Antrag ausfüllen |'), 'Steckbrief-Export fehlerhaft');
+  pruefe(!rohSchluessel.test(briefText.replace(/\|[^|\n]*\|/g, '|')), 'Steckbrief enthaelt unuebersetzte Schluessel');
+  // Import per Einfuegen: Antwort des Agenten direkt aus dem Chat
+  await seite.fill('#einfuegen', readFileSync(join(faelle2, 'pruefauftrag_abwickeln.md'), 'utf8'));
+  await seite.click('#einfuegen-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('eingefuegt.md'));
+  pruefe(await seite.isVisible('#seite-modell') && (await seite.textContent('#prozessname')).length > 3 && await seite.locator('#leinwand .djs-shape').count() > 20, 'Eingefuegter Text wird nicht als Modell geladen');
+  await seite.click('.menue-punkt[data-seite="daten"]');
+  await seite.fill('#einfuegen', 'Das ist kein Prozess.');
+  await seite.click('#einfuegen-uebernehmen');
+  await seite.waitForSelector('#fehler:not([hidden])');
+  pruefe(await seite.isVisible('#seite-modell'), 'Fehler beim Einfuegen wird nicht gezeigt');
+  // Beispiele: Prozess und Analyse ohne eigene Datei
+  await seite.click('#beispiel');
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  await seite.click('#analyse-beispiel');
+  await seite.waitForSelector('#befundliste article');
+  pruefe(await seite.isHidden('#analyse-assistent'), 'Assistent wird ohne Sprachmodell zur Analyse angeboten');
+  await seite.click('.menue-punkt[data-seite="daten"]');
+  pruefe(await seite.isEnabled('#ex-report'), 'Report wird mit Analyse nicht angeboten');
+  await seite.click('.menue-punkt[data-seite="start"]');
+  await seite.screenshot({ path: join(ausgabe, `${art}-start.png`) });
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('.reiter[data-reiter="schritte"]');
+  await seite.screenshot({ path: join(ausgabe, `${art}-modell-tafel.png`) });
+
   // Schmale Ansicht
   await seite.setViewportSize({ width: 390, height: 800 });
   pruefe(await seite.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Schmale Ansicht laeuft waagerecht ueber');

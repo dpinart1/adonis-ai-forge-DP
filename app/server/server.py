@@ -29,6 +29,18 @@ class Abruf(SimpleHTTPRequestHandler):
             self.send_header(name, wert)
         super().end_headers()
 
+    def do_GET(self):
+        # Der Python-Server ist die Rueckfallebene ohne Sprachmodell: immer Betriebsart enterprise.
+        if self.path.split("?")[0] == "/api/status":
+            inhalt = b'{"modus":"enterprise","server":"python","api":false,"modell":null,"n8n":null,"konfigFehler":[]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(inhalt)))
+            self.end_headers()
+            self.wfile.write(inhalt)
+            return
+        super().do_GET()
+
     def list_directory(self, path):  # keine Verzeichnislisten
         self.send_error(404, "Nicht gefunden")
         return None

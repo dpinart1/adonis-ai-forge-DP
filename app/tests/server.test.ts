@@ -1,0 +1,176 @@
+// Server: Betriebsart, Schutz der Schnittstelle, Weitergabe an Sprachmodell und n8n (gegen einen Stellvertreter), MCP.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, request, type Server } from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+// @ts-expect-error reine JS-Module ohne Typen
+import { baueKern } from '../scripts/kern-bau.mjs';
+// @ts-expect-error reine JS-Module ohne Typen
+import { ladeKonfig, starte } from '../server/server.mjs';
+
+const wohngeld = readFileSync(new URL('./faelle/wohngeld_beantragen.md', import.meta.url), 'utf8');
+const analyse = readFileSync(new URL('./faelle/wohngeld_beantragen_analyse.md', import.meta.url), 'utf8');
+const ordner = mkdtempSync(join(tmpdir(), 'werkbank-'));
+const konfigDatei = (inhalt: unknown) => { const p = join(ordner, `k${Math.random()}.json`); writeFileSync(p, typeof inhalt === 'string' ? inhalt : JSON.stringify(inhalt)); return p; };
+const portVon = (s: Server) => (s.address() as AddressInfo).port;
+
+interface Gesehen { url: string; auth: string; body: any }
+const gesehen: Gesehen[] = [];
+let oben: Server, home: Server, enterprise: Server;
+let H = '', E = '';
+
+beforeAll(async () => {
+  await baueKern();
+  oben = createServer((a, r) => {
+    let roh = '';
+    a.on('data', (d) => { roh += d; });
+    a.on('end', () => {
+      gesehen.push({ url: a.url ?? '', auth: a.headers.authorization ?? '', body: roh ? JSON.parse(roh) : null });
+      if (a.url === '/v1/models') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ data: [{ id: 'qwen-test' }, { id: 'zwei' }] })); }
+      if (a.url === '/v1/chat/completions') {
+        if (JSON.parse(roh).model === 'kaputt') { r.writeHead(500); return r.end('Schluessel sk-geheim ungueltig'); }
+        r.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        for (const teil of ['Hal', 'lo']) r.write(`data: ${JSON.stringify({ choices: [{ delta: { content: teil } }] })}\n\n`);
+        return r.end('data: [DONE]\n\n');
+      }
+      if (a.url === '/webhook/x') { r.writeHead(200); return r.end('ok'); }
+      r.writeHead(404); r.end();
+    });
+  });
+  await new Promise<void>((ok) => oben.listen(0, '127.0.0.1', ok));
+  const o = `http://127.0.0.1:${portVon(oben)}`;
+  home = await starte(0, ladeKonfig(konfigDatei({ modus: 'home', modell: { adresse: `${o}/v1/`, name: 'qwen-test', schluessel: 'sk-geheim' }, n8n: { webhook: `${o}/webhook/x` } })));
+  enterprise = await starte(0, ladeKonfig(join(ordner, 'gibt-es-nicht.json')));
+  H = `http://127.0.0.1:${portVon(home)}`; E = `http://127.0.0.1:${portVon(enterprise)}`;
+});
+afterAll(() => { for (const s of [oben, home, enterprise]) s?.close(); });
+
+const post = (basis: string, pfad: string, body: unknown, kopf: Record<string, string> = {}) =>
+  fetch(basis + pfad, { method: 'POST', headers: { 'Content-Type': 'application/json', ...kopf }, body: JSON.stringify(body) });
+/** Anfrage mit frei gesetztem Host-Kopf (fetch erlaubt das nicht). */
+const mitHost = (basis: string, host: string) => new Promise<number>((ok) => {
+  const u = new URL(basis);
+  request({ host: u.hostname, port: u.port, path: '/api/status', headers: { Host: host } }, (r) => { r.resume(); ok(r.statusCode ?? 0); }).end();
+});
+
+describe('Konfiguration', () => {
+  it('ist ohne Datei und bei unlesbarer Datei enterprise ohne Modell', () => {
+    expect(ladeKonfig(join(ordner, 'fehlt.json'))).toMatchObject({ modus: 'enterprise', modell: null, n8n: null, fehler: [] });
+    const k = ladeKonfig(konfigDatei('{ kaputt'));
+    expect(k.modus).toBe('enterprise'); expect(k.fehler.length).toBe(1);
+  });
+  it('ignoriert Modell und n8n, solange der Modus nicht home ist', () => {
+    expect(ladeKonfig(konfigDatei({ modell: { adresse: 'http://127.0.0.1:1/v1' }, n8n: { webhook: 'https://n8n.example/x' } }))).toMatchObject({ modus: 'enterprise', modell: null, n8n: null });
+  });
+  it('kennzeichnet Adressen ausserhalb des Rechners und lehnt dort http ab', () => {
+    const k = ladeKonfig(konfigDatei({ modus: 'home', modell: { adresse: 'https://openrouter.ai/api/v1', name: 'm' }, n8n: { webhook: 'http://n8n.example/hook' } }));
+    expect(k.modell).toMatchObject({ extern: true, host: 'openrouter.ai', adresse: 'https://openrouter.ai/api/v1' });
+    expect(k.n8n).toBeNull(); expect(k.fehler.join()).toContain('n8n.webhook');
+    expect(ladeKonfig(konfigDatei({ modus: 'home', modell: { adresse: 'http://192.168.1.5:11434/v1' } })).modell).toBeNull();
+    expect(ladeKonfig(konfigDatei({ modus: 'home', modell: { adresse: 'https://nutzer:pw@host.example/v1' } })).modell).toBeNull();
+  });
+});
+
+describe('Betriebsart enterprise', () => {
+  it('meldet den Modus und sperrt Sprachmodell und n8n', async () => {
+    const s = await (await fetch(`${E}/api/status`)).json();
+    expect(s).toMatchObject({ modus: 'enterprise', modell: null, n8n: null, api: true });
+    expect((await post(E, '/api/chat', { nachrichten: [{ role: 'user', content: 'x' }] })).status).toBe(403);
+    expect((await post(E, '/api/n8n', { art: 'prozess' })).status).toBe(403);
+    expect((await fetch(`${E}/api/modelle`)).status).toBe(403);
+  });
+  it('prueft und erzeugt BPMN ueber die lokale Schnittstelle', async () => {
+    const p = await (await post(E, '/api/pruefen', { text: wohngeld })).json();
+    expect(p.ok).toBe(true); expect(p.kennzahlen.aufgaben).toBe(11); expect(p.prozess).toBeUndefined();
+    const b = await (await post(E, '/api/bpmn', { text: wohngeld })).json();
+    expect(b.bpmn).toContain('<bpmn:definitions');
+    const s = await (await post(E, '/api/steckbrief', { text: wohngeld })).json();
+    expect(s.steckbrief).toContain('## E ');
+    const a = await (await post(E, '/api/pruefen', { text: analyse, ist: wohngeld })).json();
+    expect(a.ok).toBe(true); expect(a.sollKennzahlen.aufgaben).toBeGreaterThan(0);
+    const f = await post(E, '/api/bpmn', { text: '{"format":"prozess-json/1","name":"x","schritte":[]}' });
+    expect(f.status).toBe(422); expect((await f.json()).befunde.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Schutz der Schnittstelle', () => {
+  it('weist fremde Host-Namen ab (DNS-Rebinding)', async () => {
+    expect(await mitHost(H, 'boese.example')).toBe(403);
+    expect(await mitHost(H, `boese.example:${portVon(home)}`)).toBe(403);
+    expect(await mitHost(H, `localhost:${portVon(home)}`)).toBe(200);
+  });
+  it('weist schreibende Aufrufe von fremden Seiten und ohne JSON ab', async () => {
+    const vorher = gesehen.length;
+    const n = { nachrichten: [{ role: 'user', content: 'x' }] };
+    expect((await post(H, '/api/chat', n, { Origin: 'https://boese.example' })).status).toBe(403);
+    expect((await post(H, '/api/chat', n, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    expect((await post(H, '/api/n8n', {}, { Origin: 'null' })).status).toBe(403);
+    expect((await fetch(`${H}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(n) })).status).toBe(415);
+    expect((await post(H, '/api/chat', n, { Origin: H })).status).toBe(200);
+    expect(gesehen.length).toBe(vorher + 1);
+  });
+  it('begrenzt die Groesse und prueft die Nachrichten', async () => {
+    expect((await post(H, '/api/pruefen', { text: 'x'.repeat(2 * 1024 * 1024 + 10) })).status).toBe(413);
+    expect((await post(H, '/api/chat', { nachrichten: [{ role: 'tool', content: 'x' }] })).status).toBe(400);
+    expect((await post(H, '/api/chat', { nachrichten: [] })).status).toBe(400);
+  });
+});
+
+describe('Betriebsart home', () => {
+  it('gibt den Schluessel nie an den Browser, aber an das Modell', async () => {
+    const roh = await (await fetch(`${H}/api/status`)).text();
+    expect(roh).not.toContain('sk-geheim');
+    expect(JSON.parse(roh)).toMatchObject({ modus: 'home', modell: { name: 'qwen-test', extern: false, schluessel: true }, n8n: { extern: false } });
+    expect(await (await fetch(`${H}/api/modelle`)).json()).toEqual({ modelle: ['qwen-test', 'zwei'] });
+    expect(gesehen.at(-1)).toMatchObject({ url: '/v1/models', auth: 'Bearer sk-geheim' });
+  });
+  it('reicht das Gespraech als Strom durch und nimmt das gewaehlte Modell', async () => {
+    const r = await post(H, '/api/chat', { nachrichten: [{ role: 'system', content: 's' }, { role: 'user', content: 'u', fremd: 1 }], modell: 'zwei' });
+    expect(r.headers.get('content-type')).toContain('text/event-stream');
+    const text = await r.text();
+    expect(text).toContain('"content":"Hal"'); expect(text).toContain('[DONE]');
+    expect(gesehen.at(-1)).toMatchObject({ url: '/v1/chat/completions', auth: 'Bearer sk-geheim', body: { model: 'zwei', stream: true, messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }] } });
+  });
+  it('meldet einen Fehler des Modells als 502', async () => {
+    const r = await post(H, '/api/chat', { nachrichten: [{ role: 'user', content: 'u' }], modell: 'kaputt' });
+    expect(r.status).toBe(502); expect((await r.json()).status).toBe(500);
+  });
+  it('schickt an n8n nur an den hinterlegten Webhook', async () => {
+    const r = await post(H, '/api/n8n', { art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 }, webhook: 'https://boese.example' });
+    expect(await r.json()).toEqual({ ok: true, status: 200 });
+    expect(gesehen.at(-1)).toMatchObject({ url: '/webhook/x', body: { quelle: 'bpmn-werkbank', art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 } } });
+    expect(gesehen.at(-1)!.body.webhook).toBeUndefined();
+  });
+});
+
+describe('MCP-Server', () => {
+  it('beantwortet initialize, tools/list und tools/call ueber stdio', async () => {
+    const kind = spawn('node', [fileURLToPath(new URL('../server/mcp.mjs', import.meta.url))]);
+    const antworten: any[] = [];
+    let rest = '';
+    kind.stdout.on('data', (d) => { rest += d; const z = rest.split('\n'); rest = z.pop()!; for (const x of z) if (x.trim()) antworten.push(JSON.parse(x)); });
+    const frage = (n: unknown) => kind.stdin.write(`${JSON.stringify(n)}\n`);
+    frage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 't', version: '0' } } });
+    frage({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    frage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    frage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'prozess_pruefen', arguments: { text: wohngeld } } });
+    frage({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'bpmn_erzeugen', arguments: { text: 'kein json' } } });
+    frage({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'format_lesen', arguments: { art: 'prozess' } } });
+    frage({ jsonrpc: '2.0', id: 6, method: 'gibt/es/nicht' });
+    await new Promise<void>((ok, nein) => { const t = setInterval(() => { if (antworten.length >= 6) { clearInterval(t); ok(); } }, 20); setTimeout(() => { clearInterval(t); nein(new Error(`nur ${antworten.length} Antworten`)); }, 8000); });
+    kind.kill();
+    const nach = (id: number) => antworten.find((a) => a.id === id);
+    expect(nach(1).result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
+    expect(nach(2).result.tools.map((w: any) => w.name)).toEqual(['format_lesen', 'prozess_pruefen', 'analyse_pruefen', 'bpmn_erzeugen', 'steckbrief_erzeugen']);
+    expect(nach(2).result.tools.every((w: any) => w.inputSchema.type === 'object' && !('tu' in w))).toBe(true);
+    const p = JSON.parse(nach(3).result.content[0].text);
+    expect(nach(3).result.isError).toBe(false); expect(p.ok).toBe(true); expect(p.prozess).toBeUndefined();
+    expect(nach(4).result.isError).toBe(true);
+    expect(nach(5).result.content[0].text).toContain('prozess-json/1');
+    expect(nach(6).error.code).toBe(-32601);
+  });
+});

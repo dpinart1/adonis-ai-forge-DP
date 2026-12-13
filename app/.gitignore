@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.log
 tests/ausgabe/
+server/kern.mjs
+werkbank.config.json
+paket/

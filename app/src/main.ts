@@ -8,6 +8,14 @@ import { ausBpmn, type Verweis as Bezug } from './bpmn';
 import { erzeuge } from './generator';
 import { leseText, pruefe as pruefeProzess, type Befund, type Prozess, type Typ } from './prozess';
 import { Modell, type Beschreibung, type Farben, type Verweis } from './modell';
+import beispielProzess from '../tests/faelle/wohngeld_beantragen.md?raw';
+import beispielAnalyse from '../tests/faelle/wohngeld_beantragen_analyse.md?raw';
+import { erstelleAssistent } from './assistent';
+import { pruefeRegeln, qualitaet } from './regeln';
+import { steckbrief } from './steckbrief';
+import { setzeSymbole, symbol, symbolFuerTyp } from './symbole';
+import { setzeTafelZurueck, waehleReiter, zeichneTafel } from './tafel';
+import { OHNE, ladeStatus, zeichneN8n, zeichneSchnittstellen, zeichneSprachmodell, type Status } from './verbindung';
 import { akzentFarbe, akzentNamen, anwenden, druckStil, farben, schriftStufen } from './tokens';
 import { laden, pruefe, speichern, zuruecksetzen, VORGABE, type Einstellungen, type Sprache, type Theme } from './zustand';
 
@@ -31,6 +39,13 @@ let analyse: Analyse | null = null;
 let analyseHinweise: Befund[] = [];
 let analyseFehler = '';
 let sicht: 'ist' | 'soll' = 'ist';
+// Betriebsart und Verbindungen meldet der Server; ohne Antwort gilt enterprise ohne Sprachmodell.
+let status: Status = OHNE;
+// Lesehilfen im Diagramm: Suchtreffer, Pfad des gewaehlten Elements, Schritte einer Rolle
+let treffer: { id: string; name: string }[] = [];
+let trefferNr = -1;
+let pfadAn = false;
+let rollenFokus: string[] = [];
 
 const diagrammFarben = (): Farben => {
   const f = farben(e);
@@ -39,7 +54,7 @@ const diagrammFarben = (): Farben => {
 
 const modell = new Modell(
   nach('leinwand'),
-  (b) => { wahl = b; bearbeitenFehler = []; zeichneDetail(); },
+  (b) => { wahl = b; bearbeitenFehler = []; zeichneDetail(); fokussiere(); },
   (faktor) => { nach('zoom-wert').textContent = `${Math.round(faktor * 100)} %`; },
 );
 
@@ -50,14 +65,20 @@ function aendere(teil: Partial<Einstellungen>): void {
   speichern(e);
   alles();
   const jetzt = farben(e);
-  if (themaVorher['flaeche'] !== jetzt['flaeche'] || themaVorher['text'] !== jetzt['text']) void modell.faerbeNeu(diagrammFarben());
+  if (themaVorher['flaeche'] !== jetzt['flaeche'] || themaVorher['text'] !== jetzt['text']) void modell.faerbeNeu(diagrammFarben()).then(fokussiere);
 }
 
 function alles(): void {
   anwenden(e);
   setzeSprache(e.sprache);
+  setzeSymbole();
   zeichneKopf();
+  zeichneModus();
   zeigeSeite(seite);
+  zeichneStart();
+  zeichneRahmen();
+  zeichneVerbindungen();
+  assistent.zeichne();
   zeichneDetail();
   zeichneHinweise();
   zeichneSicht();
@@ -80,8 +101,9 @@ function zeichneKopf(): void {
 }
 
 // ---------- Seitenwechsel ----------
+const SEITEN = ['start', 'modell', 'assistent', 'analyse', 'daten', 'sprachmodell', 'schnittstellen', 'n8n', 'glossar', 'einstellungen'];
 function zeigeSeite(name: string): void {
-  seite = ['modell', 'analyse', 'glossar', 'einstellungen'].includes(name) ? name : 'modell';
+  seite = SEITEN.includes(name) ? name : 'modell';
   document.querySelectorAll<HTMLElement>('.seite').forEach((s) => { s.hidden = s.id !== `seite-${seite}`; });
   document.querySelectorAll<HTMLElement>('.menue-punkt').forEach((m) => {
     const aktiv = m.dataset.seite === seite;
@@ -111,9 +133,18 @@ function knoepfe(): void {
   nach<HTMLButtonElement>('export-json').disabled = !prozess;
   nach<HTMLButtonElement>('rueckgaengig').disabled = verlauf.length === 0 || sicht === 'soll';
   nach<HTMLButtonElement>('report').disabled = !analyse;
+  nach<HTMLInputElement>('suche').disabled = !xml;
+  zeichneRahmen();
 }
 
 async function ladeDatei(datei: File): Promise<void> {
+  let inhalt = '';
+  try { inhalt = await datei.text(); } catch { /* unlesbar: ladeInhalt meldet den leeren Inhalt als Fehler */ }
+  await ladeInhalt(datei.name, inhalt);
+}
+/** Laedt Prozessbeschreibung, BPMN oder Analyse aus Text: aus einer Datei, der Zwischenablage oder vom Assistenten. */
+async function ladeInhalt(name: string, text: string, wechsle = true): Promise<void> {
+  const datei = { name };
   const fehler = nach('fehler');
   const zeigeFehler = (text: string, befunde: Befund[] = []) => {
     nach('fehler-text').textContent = text;
@@ -121,12 +152,13 @@ async function ladeDatei(datei: File): Promise<void> {
     fehler.hidden = false; nach('leer').hidden = true;
     dateiname = ''; elemente = 0; xml = ''; prozess = null; hinweise = []; originalIds = null; verlauf = []; bearbeitenFehler = [];
     analyse = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
-    knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeigeSeite(seite);
+    // Der Fehler steht auf der Modellseite; wer von einer anderen Seite aus laedt, muss ihn dort zu sehen bekommen.
+    knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeigeSeite(wechsle ? 'modell' : seite);
   };
   const endung = /\.([a-z0-9]+)$/i.exec(datei.name)?.[1]?.toLowerCase() ?? '';
   if (!['bpmn', 'xml', 'md', 'json', 'txt'].includes(endung)) { zeigeFehler(t('modell.fehler_typ', { name: datei.name })); return; }
   try {
-    let inhalt = await datei.text();
+    let inhalt = text;
     let neuerProzess: Prozess | null = null;
     let neueHinweise: Befund[] = [];
     let neueIds: Map<string, Bezug> | null = null;
@@ -134,7 +166,7 @@ async function ladeDatei(datei: File): Promise<void> {
     if (!istBpmn) {
       // Prozessbeschreibung: JSON herausloesen, pruefen, BPMN berechnen
       const gelesen = leseText(inhalt);
-      if ('roh' in gelesen && istAnalyse(gelesen.roh)) { await ladeAnalyse(gelesen.roh, datei.name); return; }
+      if ('roh' in gelesen && istAnalyse(gelesen.roh)) { await ladeAnalyse(gelesen.roh, datei.name, wechsle); return; }
       const ergebnis = 'roh' in gelesen ? pruefeProzess(gelesen.roh) : { prozess: null, befunde: [gelesen] };
       const fehlerListe = ergebnis.befunde.filter((b) => b.art === 'fehler');
       if (!ergebnis.prozess) { zeigeFehler(t('modell.fehler_prozess', { name: datei.name, anzahl: fehlerListe.length }), fehlerListe); return; }
@@ -159,15 +191,16 @@ async function ladeDatei(datei: File): Promise<void> {
     originalIds = neueIds; verlauf = []; bearbeitenFehler = [];
     analyse = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
     fehler.hidden = true; nach('leer').hidden = true;
+    nachLaden();
     knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeichneDetail();
-    zeigeSeite('modell');
+    zeigeSeite(wechsle ? 'modell' : seite);
   } catch (grund) {
     zeigeFehler(t('modell.fehler_datei', { name: datei.name, grund: grund instanceof Error ? grund.message : String(grund) }));
   }
 }
 
-function herunterladen(inhalt: string, typ: string, name: string): void {
-  const link = h('a', { href: URL.createObjectURL(new Blob([inhalt], { type: typ })), download: name });
+function herunterladen(inhalt: string | Blob, typ: string, name: string): void {
+  const link = h('a', { href: URL.createObjectURL(typeof inhalt === 'string' ? new Blob([inhalt], { type: typ }) : inhalt), download: name });
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -175,6 +208,29 @@ const stamm = (): string => dateiname.replace(/\.[^.]+$/, '') + (sicht === 'soll
 /** Der Prozess, der gerade im Diagramm steht: der geladene (Ist) oder der Soll-Prozess der Analyse. */
 const gezeigt = (): Prozess | null => (sicht === 'soll' && analyse?.soll ? analyse.soll : prozess);
 function exportiereBpmn(): void { if (xml) herunterladen(sicht === 'soll' && analyse?.soll ? erzeuge(analyse.soll) : xml, 'application/xml', `${stamm()}.bpmn`); }
+async function exportiereBild(art: 'svg' | 'png'): Promise<void> {
+  const svg = await modell.svg();
+  if (!svg) return;
+  if (art === 'svg') { herunterladen(svg, 'image/svg+xml', `${stamm()}.svg`); return; }
+  // PNG: das SVG in doppelter Aufloesung auf eine Flaeche in der Hintergrundfarbe des Diagramms zeichnen
+  const adresse = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const bild = new Image();
+    await new Promise<void>((ok, nein) => { bild.onload = () => ok(); bild.onerror = () => nein(new Error('SVG')); bild.src = adresse; });
+    const faktor = bild.width * bild.height * 4 > 30_000_000 ? 1 : 2;
+    const flaeche = h('canvas', { width: String(Math.ceil(bild.width * faktor)), height: String(Math.ceil(bild.height * faktor)) });
+    const stift = flaeche.getContext('2d')!;
+    stift.fillStyle = diagrammFarben().flaeche;
+    stift.fillRect(0, 0, flaeche.width, flaeche.height);
+    stift.drawImage(bild, 0, 0, flaeche.width, flaeche.height);
+    const png = await new Promise<Blob | null>((ok) => flaeche.toBlob(ok, 'image/png'));
+    if (png) herunterladen(png, 'image/png', `${stamm()}.png`);
+  } finally { URL.revokeObjectURL(adresse); }
+}
+function exportiereSteckbrief(): void {
+  const p = gezeigt();
+  if (p) herunterladen(steckbrief(p, t, new Date().toLocaleDateString(sprache() === 'de' ? 'de-DE' : 'en-GB'), analyse?.offen ?? []), 'text/markdown', `${stamm()}_steckbrief.md`);
+}
 function exportiereJson(): void { const p = gezeigt(); if (p) herunterladen(`${JSON.stringify(alsRoh(p), null, 2)}\n`, 'application/json', `${stamm()}.json`); }
 
 // ---------- Analyse ----------
@@ -182,6 +238,15 @@ function exportiereJson(): void { const p = gezeigt(); if (p) herunterladen(`${J
 function elementFuerSchritt(id: string): string {
   if (originalIds) for (const [element, b] of originalIds) if (b.art === 'schritt' && b.id === id) return element;
   return `S_${id}`;
+}
+/** Diagrammelement im gerade gezeigten Modell: Schritt oder (bei Nachrichten an einen zugeklappten Beteiligten) Pool. */
+function elementGezeigt(id: string): string {
+  const p = gezeigt();
+  if (p && !p.schritte.some((s) => s.id === id)) {
+    if (sicht === 'ist' && originalIds) for (const [element, b] of originalIds) if (b.art === 'pool' && b.id === id) return element;
+    return `P_${id}`;
+  }
+  return sicht === 'soll' ? `S_${id}` : elementFuerSchritt(id);
 }
 function markenIst(): Map<string, string> {
   return new Map((analyse?.befunde ?? []).flatMap((b) => b.schritte).map((id) => [elementFuerSchritt(id), 'befund']));
@@ -196,6 +261,7 @@ async function zeigeSicht(neu: 'ist' | 'soll'): Promise<void> {
   sicht = neu === 'soll' && analyse?.soll ? 'soll' : 'ist';
   if (!xml) return;
   elemente = (await modell.lade(sicht === 'soll' ? erzeuge(analyse!.soll!) : xml, diagrammFarben(), sicht === 'soll' ? markenSoll() : markenIst())).elemente;
+  nachLaden();
   knoepfe(); zeichneSicht(); zeichneDetail(); zeigeSeite(seite);
 }
 function zeichneSicht(): void {
@@ -208,14 +274,14 @@ function zeichneSicht(): void {
     : [h('span', { class: 'punkt befund' }), t('analyse.legende_befund')]));
 }
 
-async function ladeAnalyse(roh: unknown, name: string): Promise<void> {
+async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<void> {
   if (!prozess) { analyseFehler = t('analyse.fehler_ohne_prozess', { name }); zeichneAnalyse(); zeigeSeite('analyse'); return; }
   const geprueft = pruefeAnalyse(roh, prozess);
   if (!geprueft.analyse) { analyseFehler = t('analyse.fehler_datei', { name, grund: geprueft.befunde.map(befundText).join(' ') }); zeichneAnalyse(); zeigeSeite('analyse'); return; }
   analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
   await zeigeSicht('ist');
   zeichneAnalyse();
-  zeigeSeite('analyse');
+  zeigeSeite(wechsle ? 'analyse' : seite);
 }
 
 async function erstelleReport(): Promise<void> {
@@ -296,6 +362,7 @@ async function uebernimm(neu: Prozess, danach?: Bezug, alsRueckschritt = false):
   prozess = geprueft.prozess; hinweise = geprueft.befunde; bearbeitenFehler = []; originalIds = null;
   xml = erzeuge(prozess);
   elemente = (await modell.lade(xml, diagrammFarben(), markenIst())).elemente;
+  nachLaden();
   knoepfe(); zeichneHinweise(); zeichneAnalyse(); zeichneDetail(); zeigeSeite(seite);
   if (danach) modell.zeige(elementVon(danach));
 }
@@ -391,7 +458,7 @@ function zeichneDetail(): void {
   }
   const b = wahl;
   const teile: (HTMLElement | null)[] = [
-    h('span', { class: 'typ' }, typText(b.typ)),
+    h('span', { class: 'typ' }, symbol(symbolFuerTyp(b.typ)), typText(b.typ)),
     h('h2', {}, b.name || t('detail.ohne_name')),
   ];
   const feld = (titel: string, wert: string) => { if (wert) teile.push(h('h3', {}, titel), h('p', {}, wert)); };
@@ -478,6 +545,139 @@ function zeichneEinstellungen(): void {
   );
 }
 
+// ---------- Lesehilfen im Diagramm ----------
+/** Nach jedem Neuzeichnen des Diagramms: Suche, Rollenfokus und Tafelzustand gelten fuer das alte Bild nicht mehr. */
+function nachLaden(): void {
+  treffer = []; trefferNr = -1; rollenFokus = [];
+  nach<HTMLInputElement>('suche').value = '';
+  nach('suche-treffer').textContent = '';
+  setzeTafelZurueck();
+}
+/** Eine Hervorhebung zur Zeit: Suchtreffer vor Rollenfokus vor Pfad des gewaehlten Elements. */
+function fokussiere(): void {
+  if (!modell.geladen) return;
+  modell.hebe(treffer.length ? treffer.map((x) => x.id) : rollenFokus.length ? rollenFokus : pfadAn && wahl ? modell.pfad(wahl.id) : []);
+}
+function suche(): void {
+  const text = nach<HTMLInputElement>('suche').value;
+  treffer = modell.suche(text); trefferNr = -1;
+  nach('suche-treffer').textContent = text.trim() ? t('modell.suche_treffer', { anzahl: treffer.length }) : '';
+  fokussiere();
+}
+function naechsterTreffer(): void {
+  if (!treffer.length) return;
+  trefferNr = (trefferNr + 1) % treffer.length;
+  nach('suche-treffer').textContent = `${trefferNr + 1} / ${treffer.length}`;
+  modell.zeige(treffer[trefferNr].id);
+}
+
+/** Titelzeile ueber dem Diagramm und Tafel darunter; beides folgt dem gerade gezeigten Prozess. */
+function zeichneRahmen(): void {
+  const p = gezeigt();
+  const befunde: Befund[] = p ? [...(sicht === 'ist' ? hinweise : []), ...pruefeRegeln(p)] : [];
+  nach('titelzeile').hidden = !xml;
+  nach('prozessname').textContent = p?.name ?? dateiname;
+  const marke = (text: string, klasse = '') => h('span', { class: `marke-chip ${klasse}` }, text);
+  nach('prozess-marken').replaceChildren(...(xml ? [
+    analyse ? marke(t(`analyse.${sicht}`), sicht) : null,
+    verlauf.length && sicht === 'ist' ? marke(t('modell.geaendert'), 'geaendert') : null,
+    p ? h('button', { type: 'button', id: 'qualitaet-chip', class: `marke-chip q-${qualitaet(befunde)}`, title: t('tafel.pruefung'), onclick: () => { waehleReiter('pruefung'); zeichneRahmen(); } }, t(`tafel.q_${qualitaet(befunde)}`)) : marke(t('modell.nur_ansicht')),
+  ].filter((x): x is HTMLElement => x !== null) : []));
+  zeichneTafel(nach('tafel'), { prozess: p, dateiname, elemente: xml ? elemente : 0, befunde, soll: sicht === 'soll' }, {
+    zeige: (id) => modell.zeige(elementGezeigt(id)),
+    fokus: (ids) => { rollenFokus = ids.map(elementGezeigt); fokussiere(); },
+    text: befundText,
+  });
+  zeichneDaten();
+  zeichneN8nSeite();
+  const mitModell = !!status.modell;
+  nach('analyse-assistent').hidden = !mitModell;
+}
+
+// ---------- Betriebsart ----------
+function zeichneModus(): void {
+  const text = t(`verbindung.modus_${status.modus}`);
+  for (const id of ['kopf-modus', 'fuss-modus']) { const el = nach(id); el.textContent = text; el.className = `modus ${status.modus}`; }
+  nach('kopf-modus').title = t(`verbindung.modus_${status.modus}_text`);
+  nach('fuss-text').textContent = status.modell?.extern ? t('app.aussen', { host: status.modell.host }) : status.modell ? t('app.lokal_modell') : t('app.lokal');
+  nach('fuss-text').classList.toggle('warn', !!status.modell?.extern);
+  const marke = nach('marke-assistent');
+  marke.hidden = !!status.modell;
+  marke.textContent = t('menue.nur_home');
+}
+function zeichneVerbindungen(): void {
+  zeichneSprachmodell(nach('sprachmodell-inhalt'), status, () => { zeichneVerbindungen(); assistent.zeichne(); });
+  zeichneSchnittstellen(nach('schnittstellen-inhalt'), status);
+  zeichneN8nSeite();
+}
+function zeichneN8nSeite(): void {
+  const p = gezeigt();
+  zeichneN8n(nach('n8n-inhalt'), status, { name: p?.name ?? '', prozess: p ? () => alsRoh(p) : null, analyse: analyse ? () => analyse : null });
+}
+
+// ---------- Start ----------
+function zeichneStart(): void {
+  const knopf = (text: string, tu: () => void, haupt = false) => h('button', { class: haupt ? 'knopf knopf-haupt' : 'knopf', type: 'button', onclick: tu }, text);
+  const schritt = (nr: number, bild: string, titel: string, text: string, ...knoepfeDazu: HTMLElement[]) =>
+    h('div', { class: 'kachel start-schritt' }, h('span', { class: 'start-nr' }, String(nr)), h('span', { class: 'start-bild' }, symbol(bild)),
+      h('div', {}, h('h2', {}, titel), h('p', {}, text), h('div', { class: 'gruppe' }, ...knoepfeDazu)));
+  const home = !!status.modell;
+  nach('start-inhalt').replaceChildren(
+    h('div', { class: 'kachel' }, h('h2', {}, t('start.titel')), h('p', {}, t('start.text')),
+      h('p', { class: 'gedaempft' }, h('span', { class: `modus ${status.modus}` }, t(`verbindung.modus_${status.modus}`)), ' ', t(`verbindung.modus_${status.modus}_text`))),
+    schritt(1, 'assistent', t('start.s1'), t(home ? 'start.s1_home' : 'start.s1_enterprise'),
+      home ? knopf(t('menue.assistent'), () => zeigeSeite('assistent'), true) : knopf(t('start.einrichtung'), () => zeigeSeite('sprachmodell'))),
+    schritt(2, 'daten', t('start.s2'), t('start.s2_text'), knopf(t('modell.oeffnen'), () => dateiFeld.click(), !home), knopf(t('modell.beispiel'), ladeBeispiel), knopf(t('start.einfuegen'), () => zeigeSeite('daten'))),
+    schritt(3, 'modell', t('start.s3'), t('start.s3_text'), knopf(t('menue.modell'), () => zeigeSeite('modell'))),
+    schritt(4, 'analyse', t('start.s4'), t(home ? 'start.s4_home' : 'start.s4_enterprise'), knopf(t('menue.analyse'), () => zeigeSeite('analyse'))),
+    schritt(5, 'fluss', t('start.s5'), t('start.s5_text'), knopf(t('menue.daten'), () => zeigeSeite('daten'))),
+    h('div', { class: 'kachel' }, h('h2', {}, t('start.tasten')), h('p', { class: 'gedaempft' }, t('start.tasten_text'))));
+}
+function ladeBeispiel(): void { void ladeInhalt('wohngeld_beantragen.md', beispielProzess); }
+
+// ---------- Import und Export ----------
+let eingefuegt = '';
+function zeichneDaten(): void {
+  const p = gezeigt();
+  const zeile = (id: string, titel: string, text: string, tu: () => void, an: boolean) => {
+    const k = h('button', { class: 'knopf', type: 'button', id, onclick: tu }, t('daten.speichern'));
+    k.disabled = !an;
+    return h('div', { class: 'export-zeile' }, h('div', {}, h('strong', {}, titel), h('p', { class: 'gedaempft klein' }, text)), k);
+  };
+  const feld = h('textarea', { class: 'eingabe', id: 'einfuegen', rows: '6', placeholder: t('daten.einfuegen_platz'), 'aria-label': t('daten.einfuegen'),
+    oninput: (ev: Event) => { eingefuegt = (ev.target as HTMLTextAreaElement).value; } });
+  feld.value = eingefuegt;
+  const uebernimmText = () => {
+    const text = eingefuegt.trim();
+    if (!text) return;
+    eingefuegt = '';
+    void ladeInhalt(text.startsWith('<') ? 'eingefuegt.bpmn' : 'eingefuegt.md', text);
+  };
+  nach('daten-inhalt').replaceChildren(
+    h('div', { class: 'kachel' }, h('h2', {}, t('daten.import')), h('p', {}, t('daten.import_text')),
+      h('div', { class: 'gruppe' }, h('button', { class: 'knopf knopf-haupt', type: 'button', id: 'daten-oeffnen', onclick: () => dateiFeld.click() }, t('modell.oeffnen')),
+        h('button', { class: 'knopf', type: 'button', onclick: ladeBeispiel }, t('modell.beispiel'))),
+      h('ul', { class: 'befunde' }, h('li', {}, t('daten.f_beschreibung')), h('li', {}, t('daten.f_bpmn')), h('li', {}, t('daten.f_analyse'))),
+      h('hr', { class: 'trenner' }), h('h3', {}, t('daten.einfuegen')), h('p', { class: 'gedaempft klein' }, t('daten.einfuegen_text')), feld,
+      h('div', { class: 'gruppe' }, h('button', { class: 'knopf', type: 'button', id: 'einfuegen-uebernehmen', onclick: uebernimmText }, t('daten.uebernehmen')))),
+    h('div', { class: 'kachel' }, h('h2', {}, t('daten.export')),
+      h('p', { class: 'gedaempft' }, xml ? t('daten.export_von', { name: p?.name ?? dateiname, sicht: t(`analyse.${sicht}`) }) : t('daten.export_leer')),
+      zeile('ex-bpmn', t('daten.bpmn'), t('daten.bpmn_text'), exportiereBpmn, !!xml),
+      zeile('ex-json', t('daten.json'), t('daten.json_text'), exportiereJson, !!p),
+      zeile('ex-steckbrief', t('daten.steckbrief'), t('daten.steckbrief_text'), exportiereSteckbrief, !!p),
+      zeile('ex-svg', t('daten.svg'), t('daten.svg_text'), () => void exportiereBild('svg'), !!xml),
+      zeile('ex-png', t('daten.png'), t('daten.png_text'), () => void exportiereBild('png'), !!xml),
+      zeile('ex-report', t('daten.report'), t('daten.report_text'), () => void erstelleReport(), !!analyse)));
+}
+
+// ---------- Assistent ----------
+const assistent = erstelleAssistent(nach('assistent-inhalt'), {
+  status: () => status, prozess: () => prozess, befundText,
+  uebernimm: (name, markdown) => ladeInhalt(name, markdown, false),
+  speichere: (name, markdown) => herunterladen(markdown, 'text/markdown', name),
+  zurSeite: (name) => zeigeSeite(name),
+});
+
 // ---------- Verdrahtung ----------
 document.querySelectorAll<HTMLElement>('.menue-punkt').forEach((m) => m.addEventListener('click', () => zeigeSeite(m.dataset.seite!)));
 window.addEventListener('hashchange', () => zeigeSeite(location.hash.slice(1)));
@@ -495,6 +695,35 @@ nach('zoom-rein').addEventListener('click', () => modell.zoome(1));
 nach('zoom-raus').addEventListener('click', () => modell.zoome(-1));
 nach('zoom-passend').addEventListener('click', () => modell.passend());
 nach('glossar-suche').addEventListener('input', zeichneGlossar);
+nach('zoom-eins').addEventListener('click', () => modell.eins());
+nach('beispiel').addEventListener('click', ladeBeispiel);
+nach('leer-beispiel').addEventListener('click', ladeBeispiel);
+nach('leer-oeffnen').addEventListener('click', () => dateiFeld.click());
+nach('leer-start').addEventListener('click', () => zeigeSeite('start'));
+nach('mehr-export').addEventListener('click', () => zeigeSeite('daten'));
+nach('analyse-beispiel').addEventListener('click', async () => {
+  if (prozess?.name !== 'Wohngeld beantragen') await ladeInhalt('wohngeld_beantragen.md', beispielProzess, false);
+  await ladeInhalt('wohngeld_beantragen_analyse.md', beispielAnalyse);
+});
+nach('analyse-assistent').addEventListener('click', () => { assistent.setzeWeg('analysieren'); zeigeSeite('assistent'); });
+nach('suche').addEventListener('input', suche);
+nach('suche').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') naechsterTreffer(); });
+nach('pfad').addEventListener('click', () => { pfadAn = !pfadAn; nach('pfad').setAttribute('aria-pressed', String(pfadAn)); fokussiere(); });
+nach('karte').addEventListener('click', () => nach('karte').setAttribute('aria-pressed', String(modell.karte())));
+nach('vollbild').addEventListener('click', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void nach('modell-flaeche').requestFullscreen?.(); });
+// Tasten auf der Modellseite: + und - zoomen, 0 passt ein, 1 zeigt 1:1, / springt in die Suche, Esc hebt Suche und Auswahl auf
+document.addEventListener('keydown', (ev) => {
+  if (seite !== 'modell' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const ziel = ev.target as HTMLElement;
+  const imFeld = /^(INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName);
+  if (ev.key === 'Escape') { nach<HTMLInputElement>('suche').value = ''; suche(); if (imFeld) ziel.blur(); return; }
+  if (imFeld || !modell.geladen) return;
+  if (ev.key === '+' || ev.key === '=') modell.zoome(1);
+  else if (ev.key === '-') modell.zoome(-1);
+  else if (ev.key === '0') modell.passend();
+  else if (ev.key === '1') modell.eins();
+  else if (ev.key === '/') { ev.preventDefault(); nach('suche').focus(); }
+});
 
 const abwurf = nach('abwurf');
 abwurf.addEventListener('dragover', (ev) => { ev.preventDefault(); abwurf.classList.add('ziel'); });
@@ -507,3 +736,4 @@ abwurf.addEventListener('drop', (ev) => {
 
 seite = location.hash.slice(1) || 'modell';
 alles();
+void ladeStatus().then((s) => { status = s; alles(); });

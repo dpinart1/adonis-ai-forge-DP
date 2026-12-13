@@ -21,8 +21,8 @@ for (const q of quellen) {
 }
 
 // Jeder Befundcode der Prozesspruefung braucht einen Text
-const pruefung = ['prozess.ts', 'analyse.ts', 'main.ts'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
-const codes = new Set([...pruefung.matchAll(/(?:fehler|hinweis)\)?\('([a-z_]+)'/g), ...pruefung.matchAll(/code: '([a-z_]+)'/g)].map((m) => m[1]));
+const pruefung = ['prozess.ts', 'analyse.ts', 'main.ts', 'regeln.ts', 'assistent.ts'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
+const codes = new Set([...pruefung.matchAll(/(?:fehler|hinweis|melde)\)?\('([a-z_]+)'/g), ...pruefung.matchAll(/code: '([a-z_]+)'/g)].map((m) => m[1]));
 for (const c of codes) { verwendet++; if (!de.has(`pruef.${c}`)) fehler.push(`Befundcode ohne Text: pruef.${c}`); }
 for (const k of de.keys()) if (k.startsWith('pruef.') && !codes.has(k.slice(6))) fehler.push(`Text ohne Befundcode: ${k}`);
 

@@ -1,0 +1,179 @@
+// Abnahme der Betriebsart home im echten Browser: Assistent, Korrekturrunde, Analyse, Unterlagen, Modellwahl, n8n.
+// Das Sprachmodell und n8n sind Stellvertreter auf 127.0.0.1 mit festen Antworten; nichts verlaesst den Rechner.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const hier = fileURLToPath(new URL('.', import.meta.url));
+const ausgabe = join(hier, 'ausgabe');
+mkdirSync(ausgabe, { recursive: true });
+const gut = readFileSync(join(hier, 'faelle/wohngeld_beantragen.md'), 'utf8');
+const analyse = readFileSync(join(hier, 'faelle/wohngeld_beantragen_analyse.md'), 'utf8');
+const kaputt = gut.replace('"weiter": ["k_einreichen"]', '"weiter": ["gibt_es_nicht"]');
+if (kaputt === gut) throw new Error('Testvorlage passt nicht mehr zum Beispielprozess');
+
+let geprueft = 0;
+const fehler = [];
+const pruefe = (bedingung, text) => { geprueft++; if (!bedingung) fehler.push(text); };
+
+// ---------- Stellvertreter: Sprachmodell (OpenAI-Format) und n8n-Webhook ----------
+const anfragen = [];
+const webhook = [];
+const oben = createServer((a, r) => {
+  let roh = '';
+  a.on('data', (d) => { roh += d; });
+  a.on('end', () => {
+    if (a.url === '/v1/models') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ data: [{ id: 'eins' }, { id: 'zwei' }] })); }
+    if (a.url === '/hook') { webhook.push(JSON.parse(roh)); r.writeHead(200); return r.end('ok'); }
+    const daten = JSON.parse(roh);
+    anfragen.push({ auth: a.headers.authorization ?? '', ...daten });
+    const letzte = daten.messages.at(-1).content;
+    if (letzte.includes('Modellfehler')) { r.writeHead(500); return r.end('kaputt'); }
+    const text = letzte.startsWith('PRÜFUNG:') ? `Korrigiert.\n\n${gut}`
+      : letzte.includes('fertig') ? kaputt
+      : letzte.includes('Analysiere') ? analyse
+      : letzte.includes('UNTERLAGE') ? 'Ich habe die Unterlage gelesen. **Wer** gibt den Antrag frei?'
+      : '## Rahmen\n- Wer löst den Prozess aus?\n- Was ist das Ergebnis?';
+    r.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    // In ungleichen Stuecken senden, auch mitten in einer Zeile, wie es ein echtes Modell tut
+    const strom = [...text.matchAll(/[\s\S]{1,700}/g)].map((m) => `data: ${JSON.stringify({ choices: [{ delta: { content: m[0] } }] })}\n\n`).join('') + 'data: [DONE]\n\n';
+    for (let i = 0; i < strom.length; i += 333) r.write(strom.slice(i, i + 333));
+    r.end();
+  });
+});
+await new Promise((ok) => oben.listen(0, '127.0.0.1', ok));
+const o = `http://127.0.0.1:${oben.address().port}`;
+
+const ordner = mkdtempSync(join(tmpdir(), 'werkbank-home-'));
+const starte = (port, konfig) => new Promise((ok, nein) => {
+  const datei = join(ordner, `k${port}.json`);
+  writeFileSync(datei, JSON.stringify(konfig));
+  const p = spawn('node', [join(hier, '../server/server.mjs')], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: datei } });
+  let aus = '';
+  p.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok({ p, aus: () => aus }); });
+  p.stderr.on('data', (d) => nein(new Error(String(d))));
+  setTimeout(() => nein(new Error('Server startet nicht')), 10000);
+});
+const lokal = await starte(4793, { modus: 'home', modell: { adresse: `${o}/v1`, name: 'eins', schluessel: 'sk-nur-im-server' }, n8n: { webhook: `${o}/hook` } });
+const aussen = await starte(4794, { modus: 'home', modell: { adresse: 'https://openrouter.ai/api/v1', name: 'anbieter/modell', schluessel: 'sk-nur-im-server' } });
+const basis = 'http://127.0.0.1:4793';
+
+const browser = await chromium.launch();
+try {
+  const kontext = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  const seite = await kontext.newPage();
+  const konsole = [];
+  const fremd = [];
+  seite.on('console', (m) => { if (m.type() === 'error') konsole.push(m.text()); });
+  seite.on('pageerror', (f) => konsole.push(String(f)));
+  seite.on('request', (r) => { if (!r.url().startsWith(basis) && !r.url().startsWith('http://127.0.0.1:4794') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) fremd.push(r.url()); });
+  seite.on('dialog', (d) => d.accept());
+
+  await seite.goto(basis);
+  await seite.waitForFunction(() => document.getElementById('kopf-modus').textContent === 'Home');
+  pruefe(await seite.isHidden('#marke-assistent'), 'Assistent ist im Home-Setup als gesperrt markiert');
+  pruefe((await seite.innerText('.seitenleiste-fuss')).includes('Keine Daten verlassen'), 'Lokales Modell: Fusszeile nennt den lokalen Betrieb nicht');
+  const status = await (await seite.request.get(`${basis}/api/status`)).text();
+  pruefe(!status.includes('sk-nur-im-server') && !(await seite.content()).includes('sk-nur-im-server'), 'Schluessel gelangt in den Browser');
+
+  // Sprachmodell: Verbindung testen, Modell fuer diesen Browser waehlen
+  await seite.click('.menue-punkt[data-seite="sprachmodell"]');
+  pruefe(await seite.locator('#sprachmodell-inhalt .aussen').count() === 0, 'Lokales Modell wird als Aussenverbindung gemeldet');
+  await seite.click('#modell-testen');
+  await seite.waitForSelector('#modell-wahl');
+  pruefe((await seite.innerText('#modell-test')).includes('2 Modelle'), 'Verbindungstest nennt die Modelle nicht');
+  await seite.selectOption('#modell-wahl', 'zwei');
+
+  // Assistent, Weg A: Rueckfrage, dann fehlerhaftes Ergebnis, Korrekturrunde, gueltiges Ergebnis im Modell
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  pruefe((await seite.innerText('#assistent-inhalt')).includes('zwei'), 'Gewaehltes Modell steht nicht am Assistenten');
+  await seite.fill('#chat-eingabe', 'Ich möchte den Wohngeldantrag beschreiben.');
+  await seite.press('#chat-eingabe', 'Enter');
+  await seite.waitForSelector('.nachricht.modell li');
+  pruefe(await seite.locator('.nachricht.modell li').count() === 2 && await seite.locator('.nachricht.modell strong').count() === 1 && !(await seite.innerText('.nachricht.modell')).includes('##'), 'Antwort wird nicht als Liste mit Ueberschrift dargestellt');
+  pruefe(anfragen.at(-1).model === 'zwei' && anfragen.at(-1).auth === 'Bearer sk-nur-im-server' && anfragen.at(-1).stream === true, 'Anfrage an das Modell ohne gewaehltes Modell oder Schluessel');
+  const system = anfragen.at(-1).messages[0];
+  pruefe(system.role === 'system' && ['UMGEBUNG: BPMN-WERKBANK', '# GRUNDREGELN', 'Prozess im Gespräch aufnehmen', 'prozess-json/1', '# ARBEITSWEG', 'Weg A'].every((x) => system.content.includes(x)), 'Systemanweisung ohne Anweisungen, Skill oder Format des Agenten');
+  pruefe(!system.content.includes('# GELADENER PROZESS\n') && !system.content.includes('# FORMAT ANALYSE'), 'Systemanweisung enthaelt beim Aufnehmen Analyseformat oder einen Prozess');
+  await seite.fill('#chat-eingabe', 'Das war alles, fertig.');
+  await seite.click('#chat-senden');
+  await seite.waitForSelector('.ergebnis');
+  pruefe(await seite.locator('.nachricht.system').count() === 1, 'Korrekturrunde wird im Gespraech nicht gezeigt');
+  const pruefung = anfragen.at(-1).messages.at(-1).content;
+  pruefe(pruefung.startsWith('PRÜFUNG:') && pruefung.includes('gibt_es_nicht'), `Fehlerliste geht nicht an das Modell (${pruefung.slice(0, 80)})`);
+  pruefe(anfragen.length === 3, `Erwartet drei Anfragen an das Modell, es waren ${anfragen.length}`);
+  pruefe(!(await seite.innerText('#chat-verlauf')).includes('"schritte"'), 'JSON-Block steht im Gespraech');
+  pruefe(await seite.isVisible('#seite-assistent'), 'Uebernahme reisst den Nutzer aus dem Gespraech');
+  const [gespeichert] = await Promise.all([seite.waitForEvent('download'), seite.locator('.ergebnis button').nth(1).click()]);
+  pruefe(gespeichert.suggestedFilename() === 'Wohngeld beantragen.md' && readFileSync(await gespeichert.path(), 'utf8').includes('"format": "prozess-json/1"'), 'Ergebnis laesst sich nicht als Datei im Enterprise-Format speichern');
+  await seite.locator('.ergebnis button').first().click();
+  pruefe(await seite.isVisible('#seite-modell') && await seite.textContent('#prozessname') === 'Wohngeld beantragen' && await seite.locator('#leinwand .djs-shape').count() > 20, 'Ergebnis des Assistenten steht nicht im Modell');
+
+  // Weg C: Analyse des geladenen Prozesses
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  pruefe(await seite.isVisible('#analyse-assistent'), 'Analyse mit dem Assistenten wird nicht angeboten');
+  await seite.click('#analyse-assistent');
+  pruefe(await seite.getAttribute('#weg button[data-wert="analysieren"]', 'aria-pressed') === 'true', 'Weg Analysieren ist nicht gewaehlt');
+  await seite.click('#chat-neu');
+  await seite.click('#chat-start');
+  await seite.waitForSelector('.ergebnis');
+  const systemC = anfragen.at(-1).messages[0].content;
+  pruefe(['# GELADENER PROZESS\n```json', '"k_einreichen"', '# FORMAT ANALYSE', 'Weg C'].every((x) => systemC.includes(x)), 'Analyse: geladener Prozess oder Analyseformat fehlt in der Systemanweisung');
+  await seite.locator('.ergebnis button').first().click();
+  pruefe(await seite.isVisible('#seite-analyse') && await seite.locator('#befundliste article').count() > 0, 'Analyse des Assistenten steht nicht auf der Analyseseite');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  pruefe(await seite.isVisible('#sicht') && await seite.locator('#leinwand .djs-element.befund').count() > 0, 'Analyse des Assistenten markiert keine Schritte');
+  await seite.screenshot({ path: join(ausgabe, 'home-modell.png') });
+
+  // Unterlage anhaengen, Fehler des Modells, Abbruch der Bedienung ohne Prozess
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.click('#chat-neu');
+  await seite.click('#weg button[data-wert="unterlagen"]');
+  const notiz = join(ordner, 'notiz.txt');
+  writeFileSync(notiz, 'Antrag kommt per Post. Sachbearbeitung prüft.');
+  await seite.setInputFiles('#assistent-inhalt input[type="file"]', notiz);
+  await seite.waitForSelector('#chat-anhang');
+  await seite.fill('#chat-eingabe', 'Bitte auswerten.');
+  await seite.click('#chat-senden');
+  await seite.waitForSelector('.nachricht.modell strong');
+  pruefe(anfragen.at(-1).messages.at(-1).content.includes('UNTERLAGE notiz.txt:\nAntrag kommt per Post.'), 'Unterlage geht nicht an das Modell');
+  pruefe((await seite.innerText('.nachricht.nutzer')).includes('notiz.txt') && !(await seite.innerText('.nachricht.nutzer')).includes('per Post'), 'Unterlage wird im Gespraech nicht als Anhang gezeigt');
+  await seite.screenshot({ path: join(ausgabe, 'home-assistent.png') });
+  await seite.fill('#chat-eingabe', 'Modellfehler');
+  await seite.click('#chat-senden');
+  await seite.waitForSelector('.nachricht .fehlertext');
+  pruefe((await seite.innerText('.nachricht .fehlertext')).includes('nicht geantwortet') && await seite.isEnabled('#chat-senden'), 'Fehler des Modells wird nicht gemeldet oder sperrt die Eingabe');
+
+  // n8n: Prozess an den hinterlegten Webhook
+  await seite.click('.menue-punkt[data-seite="n8n"]');
+  await seite.click('#n8n-prozess');
+  await seite.waitForFunction(() => document.getElementById('n8n-meldung').textContent.includes('Gesendet'));
+  pruefe(webhook.length === 1 && webhook[0].quelle === 'bpmn-werkbank' && webhook[0].art === 'prozess' && webhook[0].inhalt.format === 'prozess-json/1' && webhook[0].name === 'Wohngeld beantragen', 'n8n erhaelt den Prozess nicht');
+  await seite.click('#n8n-analyse');
+  await seite.waitForFunction(() => document.getElementById('n8n-meldung').textContent.includes('Gesendet'));
+  await seite.waitForTimeout(200);
+  pruefe(webhook.length === 2 && webhook[1].art === 'analyse' && Array.isArray(webhook[1].inhalt.befunde), 'n8n erhaelt die Analyse nicht');
+
+  pruefe(konsole.filter((k) => !k.includes('502')).length === 0, `Konsolenfehler: ${konsole.slice(0, 3).join(' | ')}`);
+  pruefe(fremd.length === 0, `Anfragen des Browsers nach aussen: ${fremd.slice(0, 3).join(', ')}`);
+
+  // Modell ausserhalb des Rechners: deutlicher Hinweis, ohne dass eine Verbindung aufgebaut wird
+  pruefe(aussen.aus().includes('ACHTUNG') && aussen.aus().includes('openrouter.ai'), 'Server warnt beim Start nicht vor der Aussenverbindung');
+  await seite.goto('http://127.0.0.1:4794/#assistent');
+  await seite.waitForSelector('#assistent-inhalt .aussen');
+  pruefe((await seite.innerText('#assistent-inhalt .aussen')).includes('openrouter.ai') && (await seite.innerText('.seitenleiste-fuss')).includes('openrouter.ai'), 'Hinweis auf die Aussenverbindung fehlt am Assistenten oder in der Fusszeile');
+  await seite.click('.menue-punkt[data-seite="sprachmodell"]');
+  pruefe(await seite.locator('#sprachmodell-inhalt .aussen').count() === 1, 'Hinweis auf die Aussenverbindung fehlt bei der Einrichtung');
+  pruefe(fremd.length === 0, 'Browser spricht selbst mit dem Anbieter');
+} finally {
+  await browser.close();
+  lokal.p.kill(); aussen.p.kill(); oben.close();
+}
+
+console.log(`e2e (home): ${geprueft} Pruefungen, ${fehler.length} Fehler`);
+if (fehler.length) { console.error(fehler.map((f) => `  - ${f}`).join('\n')); process.exit(1); }

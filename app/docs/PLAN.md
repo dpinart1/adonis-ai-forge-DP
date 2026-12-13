@@ -12,7 +12,7 @@ Eine schlanke lokale App mit vier Aufgaben: Prozesse schneller beschreiben, Besc
 
 ## Nicht-Ziele
 
-Freier BPMN-Editor im Diagramm, ADONIS-Kompatibilität, Benutzerverwaltung, Datenbank, Cloud-Betrieb, Review-Agent.
+Freier BPMN-Editor im Diagramm, ADONIS-Kompatibilität, Benutzerverwaltung, Datenbank, Cloud-Betrieb, Review-Agent, Eingabe des Schlüssels im Browser.
 
 ## Entscheidungen
 
@@ -36,15 +36,25 @@ Aus EviDoc übernommen: Start per Doppelklick, Betrieb ohne und mit Modell, Open
 | S3 Bestand und Bearbeiten | Bestehendes BPMN in das Prozess-JSON zurücklesen; Schritt, Pool, Lane und Prozess in der Seitenleiste ändern, Schritt einfügen und löschen, Rückgängig; Export des Prozess-JSON | alle Modelle aus `Create_BPMN/` werden übernommen; Erzeugen und Zurücklesen ergibt denselben Prozess; `check.sh` grün | erledigt |
 | S4 Analyse einlesen | Format `analyse-json/1`, Kennzahlen aus dem Modell, Seite „Analyse“, Marken im Diagramm, Ist/Soll, Report als HTML | eine durchgespielte Analyse wird ohne Befund übernommen, ihr Soll-Prozess besteht das BPMN-Schema; `check.sh` grün | erledigt |
 | S5 Enterprise-Agent | Deklarativer Agent „Prozessanalyst“ für Microsoft 365 Copilot mit vier Skills (aufnehmen, Unterlagen auswerten, analysieren, ausgeben) und Prüfskript; Paketbau mit Grenzprüfung | Paket hält die dokumentierten Grenzen ein; ein Durchlauf mit den Skills ergibt eine gültige Analyse | erledigt, im Mandanten nicht erprobt |
-| S6 Modus und Assistent (nur Home) | Modus Enterprise/Home über Startkonfiguration, im Kopf angezeigt; Modellanbindung über den Node-Server (Ollama, LM Studio, OpenRouter); Aufnahme, Analyse und Änderung per Chat in der App, mit denselben Skills und Formaten wie der Agent | gleiche Eingabe ergibt in beiden Setups dasselbe Format und dieselbe `.bpmn` | offen |
-| S7 Auslieferung | fertiges Paket mit `dist/`, Kurzanleitung | Start auf einem Rechner ohne Node.js über Python | offen |
+| S6 Modus und Assistent (Home) | Betriebsart über `werkbank.config.json`, im Kopf und in der Fußzeile angezeigt; Modellanbindung über den Node-Server (OpenAI-Format: Ollama, LM Studio, OpenRouter); Assistent mit den Anweisungen, Skills und Formaten des Agenten; Korrekturrunde bei Prüffehlern | Gegen ein Stellvertreter-Modell: Rückfrage, fehlerhaftes Ergebnis, Korrektur, gültiges Ergebnis im Modell; Analyse; Unterlage; Schlüssel nie im Browser | erledigt, mit keinem echten Modell erprobt |
+| S7 Orientierung und Lesbarkeit | Seitenleiste in vier Gruppen mit Symbolen, Startseite, Titelzeile, Werkzeuge im Diagramm (Suche, Pfad, Karte, Zoom, Vollbild, Tasten), Tafel unter dem Diagramm, Import & Export mit Einfügen, SVG, PNG, Steckbrief; Modellierungsregeln mit Qualitätsurteil | `check.sh` grün gegen beide Server | erledigt |
+| S8 Schnittstellen und Auslieferung | Lokale HTTP-Schnittstelle, MCP-Server, n8n (Home); Paket mit `dist/`, Servern, Kurzanleitung | Paket startet an einem fremden Ort ohne `node_modules` mit Node.js und mit Python; MCP antwortet | erledigt, `start.bat` nicht auf Windows erprobt |
 
 ## Modus
 
-- **Enterprise ist Vorgabe.** Der Server kennt dann keinen Weg zu einem Sprachmodell; der Assistent erscheint nicht im Menü. Kennzahlen, das Einlesen einer Analyse und der Report funktionieren auch hier, weil sie kein Sprachmodell brauchen.
-- **Home** wird beim Start gewählt (Konfigurationsdatei neben dem Server, darin Endpunkt und Modell; der Schlüssel für OpenRouter liegt nur dort). Der Browser spricht weiterhin nur mit dem eigenen Server, der Server reicht an das Modell durch.
+- **Enterprise ist Vorgabe.** Ohne `werkbank.config.json` mit `"modus": "home"` kennt der Server keinen Weg zu einem Sprachmodell oder Webhook; die Endpunkte dafür antworten mit 403. Der Assistent bleibt im Menü sichtbar und erklärt, wie es im jeweiligen Setup geht. Kennzahlen, Regelprüfung, das Einlesen einer Analyse, Report und die lokale Schnittstelle funktionieren auch hier.
+- **Home** steht in der Konfigurationsdatei neben den Startdateien (Adresse, Modell, Schlüssel, Webhook). Der Browser spricht weiterhin nur mit dem eigenen Server, der Server reicht an das Modell durch. Adressen außerhalb des Rechners müssen `https` verwenden.
 - Der Python-Ausweichserver bleibt ohne Modellanbindung und ist damit immer Enterprise.
-- Der Kopf zeigt den Modus dauerhaft an; bei OpenRouter zusätzlich den Hinweis, dass Inhalte den Rechner verlassen.
+- Kopf und Fußzeile zeigen die Betriebsart dauerhaft; liegt das Modell außerhalb des Rechners, steht der Zielrechner in der Fußzeile, am Assistenten und beim Serverstart.
+
+## Aus dem Ausgangsprojekt übernommen
+
+| Quelle | Übernommen als | Nicht übernommen |
+|---|---|---|
+| Modellierungsleitfaden, `BPMN_Documentation.instructions.md`, Review-Kriterien MP1–MP41 | `src/regeln.ts`: Regeln, die für Standard-BPMN gelten und sich ohne Sprachmodell prüfen lassen; dreistufiges Urteil nach dem Muster des Review-Ergebnisses | Regeln zu ADONIS-Darstellung, Modellnummern, Geschäftszeichen, Objektgrößen und Kantenführung |
+| `templates/Steckbrief_Template.md` | `src/steckbrief.ts`: Abschnitte A bis I und O, berechnet aus dem Modell, „nn“ für Unbekanntes | Quellenverzeichnis, RACI, Regeln und Vorgaben, Ausführbarkeit: stehen nicht im Prozess-JSON |
+| Agent „Moritz“ (Interviewführung) | bereits im Skill `prozess-aufnehmen`: eine Frage je Nachricht, Rückspiegelung, chronologische Leitfragen | Beschränkung auf einen Pool |
+| KO/KOI-Agenten (Kunde, Organisation, IT) | Pools und Lanes im Format; keine Pflicht für bestimmte Pools | Pflicht-Pools „Kunde“ und „Organisation“: gilt für das ADONIS-Vorgehen, nicht für beliebige Prozesse |
 
 ## Analyse
 
@@ -63,7 +73,11 @@ Ordner `enterprise-agent/`, Anleitung dort. Formatvorgaben und Prüfskript komme
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.
 - Layout: Linien können durch fremde Elemente laufen (siehe README, Grenzen des Layouts).
-- Kein Steckbrief-Export: Die Markdown-Ausgabe des Modells ist bereits die lesbare Beschreibung.
+- Der Assistent (Home) ist nur gegen ein Stellvertreter-Modell mit festen Antworten geprüft. Ob ein lokales Modell die langen Anweisungen (rund 30.000 Zeichen) einhält und gültiges JSON liefert, ist nicht belegt.
+- Unterlagen für den Assistenten nur als Text (`.md`, `.txt`, `.json`, `.csv`, `.bpmn`); PDF und Word nicht.
+- Die Modellierungsregeln sind Heuristiken; die Namensregeln sind auf deutsche Benennung ausgelegt.
+- Die Gegenprüfung durch Codex steht aus: Codex ist in der Bauumgebung nicht installiert und nicht angemeldet. Ersatzweise hat eine getrennte Prüfsitzung den Stand gelesen und angegriffen.
+- n8n ist gegen einen Stellvertreter-Webhook geprüft, nicht gegen eine n8n-Instanz. Der MCP-Server ist über das Protokoll geprüft, nicht in einem bestimmten Client.
 - ARIS als Quelle: Das Zurücklesen ist mit den Modellen dieses Repos und mit erzeugten Dateien geprüft, nicht mit einem echten ARIS-Export.
 - Der Agent ist nicht in einem Microsoft-365-Mandanten erprobt. Geprüft sind die dokumentierten Grenzen des Pakets und ein Durchlauf, in dem ein Claude-Modell den Agenten mit den Skills gespielt hat. Offen sind: Laden des Pakets, Verhalten des Copilot-Modells, Ausführen des Prüfskripts in der Skill-Sandbox, Bereitstellen der Datei zum Herunterladen.
 - Die Version des App-Manifests (`manifestVersion` 1.22) ist nicht gegen einen Mandanten geprüft.

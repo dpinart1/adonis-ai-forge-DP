@@ -9,11 +9,26 @@
 <div class="app">
   <nav class="seitenleiste" aria-label="Hauptmenü" data-i18n-aria="menue.titel">
     <div class="marke"><span class="marke-zeichen" aria-hidden="true"></span><span data-i18n="app.titel"></span></div>
-    <button class="menue-punkt" data-seite="modell" data-i18n="menue.modell"></button>
-    <button class="menue-punkt" data-seite="analyse" data-i18n="menue.analyse"></button>
-    <button class="menue-punkt" data-seite="glossar" data-i18n="menue.glossar"></button>
-    <button class="menue-punkt" data-seite="einstellungen" data-i18n="menue.einstellungen"></button>
-    <div class="seitenleiste-fuss"><span data-i18n="app.lokal"></span></div>
+
+    <div class="menue-gruppe" data-i18n="menue.g_prozess"></div>
+    <button class="menue-punkt" data-seite="start"><span data-symbol="uebersicht"></span><span data-i18n="menue.start"></span></button>
+    <button class="menue-punkt" data-seite="modell"><span data-symbol="modell"></span><span data-i18n="menue.modell"></span></button>
+    <button class="menue-punkt" data-seite="assistent"><span data-symbol="assistent"></span><span data-i18n="menue.assistent"></span><span class="menue-marke" id="marke-assistent" hidden></span></button>
+    <button class="menue-punkt" data-seite="analyse"><span data-symbol="analyse"></span><span data-i18n="menue.analyse"></span></button>
+
+    <div class="menue-gruppe" data-i18n="menue.g_daten"></div>
+    <button class="menue-punkt" data-seite="daten"><span data-symbol="daten"></span><span data-i18n="menue.daten"></span></button>
+
+    <div class="menue-gruppe" data-i18n="menue.g_verbindungen"></div>
+    <button class="menue-punkt" data-seite="sprachmodell"><span data-symbol="sprachmodell"></span><span data-i18n="menue.sprachmodell"></span></button>
+    <button class="menue-punkt" data-seite="schnittstellen"><span data-symbol="schnittstellen"></span><span data-i18n="menue.schnittstellen"></span></button>
+    <button class="menue-punkt" data-seite="n8n"><span data-symbol="n8n"></span><span data-i18n="menue.n8n"></span></button>
+
+    <div class="menue-gruppe" data-i18n="menue.g_hilfe"></div>
+    <button class="menue-punkt" data-seite="glossar"><span data-symbol="glossar"></span><span data-i18n="menue.glossar"></span></button>
+    <button class="menue-punkt" data-seite="einstellungen"><span data-symbol="einstellungen"></span><span data-i18n="menue.einstellungen"></span></button>
+
+    <div class="seitenleiste-fuss"><span id="fuss-modus" class="modus"></span><span id="fuss-text"></span></div>
   </nav>
 
   <div class="haupt">
@@ -21,51 +36,89 @@
       <h1 id="seitentitel"></h1>
       <span id="dateiname" class="gedaempft"></span>
       <span class="fuell"></span>
+      <span id="kopf-modus" class="modus"></span>
       <div class="schalter" role="group" data-i18n-aria="einstellungen.sprache" id="kopf-sprache"></div>
       <div class="schalter" role="group" data-i18n-aria="einstellungen.theme" id="kopf-theme"></div>
     </header>
 
     <main>
+      <input id="datei" type="file" accept=".md,.json,.txt,.bpmn,.xml" hidden>
+
+      <section id="seite-start" class="seite" hidden><div id="start-inhalt" class="spalte"></div></section>
+
       <section id="seite-modell" class="seite">
-        <div class="werkzeug">
+        <div class="titelzeile" id="titelzeile" hidden><span data-symbol="modell"></span><h2 id="prozessname"></h2><span id="prozess-marken" class="marken"></span></div>
+        <div class="werkzeug" role="toolbar" data-i18n-aria="modell.werkzeug">
           <button id="oeffnen" class="knopf knopf-haupt" data-i18n="modell.oeffnen"></button>
-          <input id="datei" type="file" accept=".md,.json,.txt,.bpmn,.xml" hidden>
-          <button id="export" class="knopf" data-i18n="modell.export" disabled></button>
-          <button id="export-json" class="knopf" data-i18n="modell.export_json" disabled></button>
+          <button id="beispiel" class="knopf" data-i18n="modell.beispiel"></button>
+          <span class="teiler" aria-hidden="true"></span>
+          <span class="gedaempft klein" data-i18n="modell.export_titel"></span>
+          <button id="export" class="knopf" data-i18n="modell.export" data-i18n-title="daten.bpmn_text" disabled></button>
+          <button id="export-json" class="knopf" data-i18n="modell.export_json" data-i18n-title="daten.json_text" disabled></button>
+          <button id="mehr-export" class="knopf" data-i18n="modell.mehr_export"></button>
+          <span class="teiler" aria-hidden="true"></span>
           <button id="rueckgaengig" class="knopf" data-i18n="bearbeiten.rueckgaengig" disabled></button>
           <div class="schalter" role="group" id="sicht" data-i18n-aria="analyse.sicht" hidden></div>
           <span id="legende" class="legende gedaempft" hidden></span>
           <span class="fuell"></span>
-          <button id="zoom-raus" class="knopf" data-i18n-aria="modell.zoom_raus" data-i18n-title="modell.zoom_raus">−</button>
-          <span id="zoom-wert" class="zoom-wert gedaempft"></span>
-          <button id="zoom-rein" class="knopf" data-i18n-aria="modell.zoom_rein" data-i18n-title="modell.zoom_rein">+</button>
-          <button id="zoom-passend" class="knopf" data-i18n="modell.zoom_passend"></button>
+          <input id="suche" class="eingabe suche" type="search" data-i18n-placeholder="modell.suche" data-i18n-aria="modell.suche" disabled>
+          <span id="suche-treffer" class="gedaempft klein"></span>
         </div>
         <div id="hinweise" class="kachel hinweise" hidden></div>
-        <div class="modell-flaeche">
-          <div class="kachel leinwand-kachel" id="abwurf">
-            <div id="leinwand"></div>
-            <div id="leer" class="leer">
-              <h2 data-i18n="modell.leer_titel"></h2>
-              <p class="gedaempft" data-i18n="modell.leer_text"></p>
+        <div class="modell-flaeche" id="modell-flaeche">
+          <div class="mitte">
+            <div class="kachel leinwand-kachel" id="abwurf">
+              <div id="leinwand"></div>
+              <div class="leinwand-werkzeug" role="toolbar" data-i18n-aria="modell.ansicht">
+                <button id="pfad" class="knopf knopf-symbol" aria-pressed="false" data-i18n-aria="modell.pfad" data-i18n-title="modell.pfad_titel"><span data-symbol="pfad"></span></button>
+                <button id="karte" class="knopf knopf-symbol" aria-pressed="false" data-i18n-aria="modell.karte" data-i18n-title="modell.karte"><span data-symbol="karte"></span></button>
+                <span class="teiler" aria-hidden="true"></span>
+                <button id="zoom-raus" class="knopf" data-i18n-aria="modell.zoom_raus" data-i18n-title="modell.zoom_raus">−</button>
+                <span id="zoom-wert" class="zoom-wert gedaempft"></span>
+                <button id="zoom-rein" class="knopf" data-i18n-aria="modell.zoom_rein" data-i18n-title="modell.zoom_rein">+</button>
+                <button id="zoom-passend" class="knopf knopf-symbol" data-i18n-aria="modell.zoom_passend" data-i18n-title="modell.zoom_passend_titel"><span data-symbol="einpassen"></span></button>
+                <button id="zoom-eins" class="knopf" data-i18n-aria="modell.zoom_eins" data-i18n-title="modell.zoom_eins">1:1</button>
+                <button id="vollbild" class="knopf knopf-symbol" data-i18n-aria="modell.vollbild" data-i18n-title="modell.vollbild"><span data-symbol="vollbild"></span></button>
+              </div>
+              <div id="leer" class="leer">
+                <span class="leer-bild" data-symbol="modell"></span>
+                <h2 data-i18n="modell.leer_titel"></h2>
+                <p class="gedaempft" data-i18n="modell.leer_text"></p>
+                <div class="gruppe">
+                  <button id="leer-oeffnen" class="knopf knopf-haupt" data-i18n="modell.oeffnen"></button>
+                  <button id="leer-beispiel" class="knopf" data-i18n="modell.beispiel"></button>
+                  <button id="leer-start" class="knopf" data-i18n="modell.erste_schritte"></button>
+                </div>
+              </div>
+              <div id="fehler" class="leer" hidden>
+                <h2 data-i18n="zustand.fehler_titel"></h2>
+                <p id="fehler-text" class="gedaempft"></p>
+                <ul id="fehler-liste" class="befunde"></ul>
+              </div>
             </div>
-            <div id="fehler" class="leer" hidden>
-              <h2 data-i18n="zustand.fehler_titel"></h2>
-              <p id="fehler-text" class="gedaempft"></p>
-              <ul id="fehler-liste" class="befunde"></ul>
-            </div>
+            <div class="kachel tafel" id="tafel" hidden></div>
           </div>
           <aside class="kachel detail" id="detail" aria-live="polite"></aside>
         </div>
       </section>
 
+      <section id="seite-assistent" class="seite" hidden><div id="assistent-inhalt" class="assistent"></div></section>
+
       <section id="seite-analyse" class="seite" hidden>
         <div class="werkzeug">
           <button id="analyse-oeffnen" class="knopf knopf-haupt" data-i18n="analyse.oeffnen"></button>
+          <button id="analyse-beispiel" class="knopf" data-i18n="analyse.beispiel"></button>
+          <button id="analyse-assistent" class="knopf" data-i18n="analyse.mit_assistent" hidden></button>
+          <span class="teiler" aria-hidden="true"></span>
           <button id="report" class="knopf" data-i18n="analyse.report" disabled></button>
         </div>
         <div id="analyse-inhalt" class="analyse"></div>
       </section>
+
+      <section id="seite-daten" class="seite" hidden><div id="daten-inhalt" class="spalte"></div></section>
+      <section id="seite-sprachmodell" class="seite" hidden><div id="sprachmodell-inhalt" class="spalte"></div></section>
+      <section id="seite-schnittstellen" class="seite" hidden><div id="schnittstellen-inhalt" class="spalte"></div></section>
+      <section id="seite-n8n" class="seite" hidden><div id="n8n-inhalt" class="spalte"></div></section>
 
       <section id="seite-glossar" class="seite" hidden>
         <input id="glossar-suche" class="eingabe" type="search" data-i18n-placeholder="glossar.suche" data-i18n-aria="glossar.suche">
