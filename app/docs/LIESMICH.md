@@ -14,6 +14,7 @@ Dasselbe Paket für jeden Rechner. Zip entpacken, dann:
 
 Das kopiert die Werkbank in den Benutzerordner (Windows: `%LOCALAPPDATA%\BPMN-Werkbank`, macOS/Linux:
 `~/Applications/BPMN-Werkbank`) und legt einen Starter auf den Desktop. Administratorrechte sind nicht nötig.
+Ausführlich: `INSTALLATION.md`. Einordnung in eine Architektur: `ARCHITEKTUR.md`.
 Ohne Installation geht es auch: `start.bat` oder `start.command` direkt im entpackten Ordner.
 
 Der Browser öffnet `http://127.0.0.1:4780`. Beenden mit Strg+C im Fenster des Servers.

@@ -2,7 +2,7 @@
 
 Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.9.3, Slices S1 bis S9, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
+Stand: Version 0.9.4, Slices S1 bis S9, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Installation Schritt für Schritt: [docs/INSTALLATION.md](docs/INSTALLATION.md), durch einen Agenten: [docs/INSTALLATION-AGENT.md](docs/INSTALLATION-AGENT.md). Einordnung in eine Architektur: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
 
 ## Betriebsarten und Kanäle
 
