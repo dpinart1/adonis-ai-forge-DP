@@ -488,7 +488,11 @@
     "kopie_uebernehmen": "Prüfen und übernehmen",
     "kopie_kein_json": "In der Antwort steht kein json-Block. Bitte den Agenten, das Ergebnis auszugeben, und füge die vollständige Antwort ein.",
     "kopie_fehler": "Die Antwort besteht die Prüfung nicht und wurde nicht übernommen:",
-    "kopie_korrektur": "Korrekturauftrag kopieren"
+    "kopie_korrektur": "Korrekturauftrag kopieren",
+    "nicht_uebernommen": "Das Ergebnis hat die Prüfung bestanden, ließ sich aber nicht als Modell laden und wurde nicht übernommen. Der Grund steht auf der Seite „Modell“.",
+    "kopie_erwartet_analyse": "Die Antwort enthält einen Prozess, im Arbeitsweg „Prozess analysieren“ wird aber eine Analyse erwartet. Sie wurde nicht übernommen. Soll der Prozess das Modell ersetzen, wähle den Arbeitsweg „Prozess ändern“.",
+    "kopie_erwartet_prozess": "Die Antwort enthält eine Analyse, in diesem Arbeitsweg wird aber ein Prozess erwartet. Sie wurde nicht übernommen. Wähle für eine Analyse den Arbeitsweg „Prozess analysieren“.",
+    "liest": "Unterlagen werden gelesen ({anzahl}) …"
   },
   "start": {
     "titel": "In fünf Schritten vom erzählten Ablauf zum geprüften Modell",

@@ -3,13 +3,27 @@
 // traegt den Rechnernamen ein. Ueberschreibt nichts. Ohne diese Datei bleibt die Werkbank in der Betriebsart enterprise.
 //   node server/einrichten.mjs         -> home: eigenes Modell (lokal oder OpenRouter)
 //   node server/einrichten.mjs flow    -> flow: Firmen-KI ueber einen Power-Automate-Flow
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { KONFIG_BENUTZER, rechnerName } from './server.mjs';
+import { KONFIG_BENUTZER, KONFIG_PROGRAMM, rechnerName } from './server.mjs';
 
 const art = process.argv[2] === 'flow' ? 'flow' : 'home';
 const ziel = process.env.WERKBANK_CONFIG ?? KONFIG_BENUTZER;
-if (existsSync(ziel)) {
+// Fruehere Versionen legten die Konfiguration in den Programmordner. Sie zieht in den Benutzerordner um und wird
+// fuer diesen Rechner ausgestellt; die alte Datei bleibt als .alt liegen.
+const alt = !process.env.WERKBANK_CONFIG && !existsSync(ziel) && existsSync(KONFIG_PROGRAMM) ? KONFIG_PROGRAMM : null;
+let uebernommen = null;
+if (alt) {
+  try { const roh = JSON.parse(readFileSync(alt, 'utf8').replace(/^\uFEFF/, '')); if (roh && typeof roh === 'object' && !Array.isArray(roh)) uebernommen = roh; } catch { /* unlesbar: neu anlegen */ }
+  renameSync(alt, `${alt}.alt`);
+  console.log(`Aeltere Konfiguration im Programmordner gefunden und stillgelegt:\n  ${alt}.alt`);
+}
+if (uebernommen) {
+  mkdirSync(dirname(ziel), { recursive: true });
+  const inhalt = { ...uebernommen, modus: art, rechner: rechnerName() };
+  writeFileSync(ziel, `${JSON.stringify(inhalt, null, 2)}\n`, { mode: 0o600 });
+  console.log(`Ihre Einstellungen wurden uebernommen und fuer den Rechner "${inhalt.rechner}" ausgestellt (Betriebsart ${art}):\n  ${ziel}`);
+} else if (existsSync(ziel)) {
   console.log(`Es gibt schon eine Konfiguration, sie bleibt unveraendert:\n  ${ziel}`);
   console.log(`Fuer die Betriebsart ${art} dort "modus": "${art}" eintragen (Vorlage: werkbank.config.beispiel.json).`);
 } else {

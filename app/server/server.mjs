@@ -26,7 +26,7 @@ export const KOPFZEILEN = {
 };
 const GRENZE = 2 * 1024 * 1024;
 /** Laengste Wartezeit auf einen Flow. Power Automate beantwortet eine wartende Anfrage hoechstens 120 Sekunden lang. */
-const FLOW_ZEIT = Number(process.env.WERKBANK_FLOW_ZEIT ?? 130000);
+const FLOW_ZEIT = (() => { const z = Number(process.env.WERKBANK_FLOW_ZEIT || 130000); return Number.isFinite(z) && z > 0 ? z : 130000; })();
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
 export const istLokal = (hostname) => hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
@@ -43,8 +43,10 @@ function adresse(wert, was, fehler) {
 export const KONFIG_BENUTZER = join(homedir(), '.bpmn-werkbank', 'werkbank.config.json');
 /** Rechnername ohne Domaenenteil, klein geschrieben. */
 export const rechnerName = (name = hostname()) => String(name).trim().toLowerCase().split('.')[0];
+/** Fruehere Ablage neben den Startdateien. Sie wird noch gelesen, wenn es keine Datei im Benutzerordner gibt. */
+export const KONFIG_PROGRAMM = join(APP, 'werkbank.config.json');
 const konfigPfad = () => process.env.WERKBANK_CONFIG
-  ?? [join(APP, 'werkbank.config.json'), KONFIG_BENUTZER].find((p) => existsSync(p)) ?? KONFIG_BENUTZER;
+  ?? [KONFIG_BENUTZER, KONFIG_PROGRAMM].find((p) => existsSync(p)) ?? KONFIG_BENUTZER;
 
 /** Liest werkbank.config.json. Die Betriebsart home gilt nur, wenn die Datei "modus": "home" traegt UND fuer genau
  *  diesen Rechner ausgestellt ist ("rechner"). In jedem anderen Fall: enterprise, ohne jede Aussenverbindung.
@@ -72,7 +74,9 @@ export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
     // Die Adresse des Flows enthaelt seinen Zugangsschluessel (sig=...): sie bleibt wie ein Schluessel im Server.
     const f = adresse(roh.flow?.adresse, 'flow.adresse', fehler);
     if (!f && !fehler.length) fehler.push('flow.adresse fehlt: Adresse des Flows (HTTP-Ausloeser) eintragen');
-    if (f) k.modell = { art: 'flow', adresse: f.href, host: f.host, extern: !istLokal(f.hostname), name: 'Power Automate', schluessel: '' };
+    // Zugangswerte aus der Adresse (sig, code): sie werden in Protokoll und Antworten woertlich ersetzt, auch URL-kodiert.
+    const geheim = f ? ['sig', 'code'].flatMap((n) => f.searchParams.getAll(n)).filter((w) => w.length >= 6).flatMap((w) => [...new Set([w, encodeURIComponent(w)])]) : [];
+    if (f) k.modell = { art: 'flow', adresse: f.href, host: f.host, extern: !istLokal(f.hostname), name: 'Power Automate', schluessel: '', geheim };
     return k;
   }
   const m = roh.modell ?? {};
@@ -143,7 +147,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
       if (!konfig.modell) return json(403, { fehler: 'kein_modell' });
       if (konfig.modell.art === 'flow') return json(404, { fehler: 'kein_verzeichnis' });
       try {
-        const oben = await fetch(`${konfig.modell.adresse}/models`, { headers: kopfOben(), signal: AbortSignal.timeout(8000) });
+        const oben = await fetch(`${konfig.modell.adresse}/models`, { headers: kopfOben(), redirect: 'manual', signal: AbortSignal.timeout(8000) });
         if (!oben.ok) return json(502, { fehler: 'modell', status: oben.status });
         const daten = await oben.json();
         return json(200, { modelle: (Array.isArray(daten?.data) ? daten.data : []).map((m) => String(m?.id ?? '')).filter(Boolean).slice(0, 500) });
@@ -183,14 +187,16 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
         const system = nachrichten.filter((n) => n.role === 'system').map((n) => n.content).join('\n\n');
         const rest = nachrichten.filter((n) => n.role !== 'system').map((n) => ({ role: n.role, content: n.content }));
         const gespraech = rest.map((n) => `${n.role === 'user' ? 'NUTZER' : 'ASSISTENT'}:\n${n.content}`).join('\n\n');
-        let oben, text;
+        let oben, text, abgelaufen = false;
+        const uhr = setTimeout(() => { abgelaufen = true; abbruch.abort(); }, FLOW_ZEIT);
         try {
+          // Umleitungen werden nicht verfolgt: Inhalte gehen nur an den eingetragenen Host.
           oben = await fetch(konfig.modell.adresse, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([abbruch.signal, AbortSignal.timeout(FLOW_ZEIT)]),
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'manual', signal: abbruch.signal,
             body: JSON.stringify({ quelle: 'bpmn-werkbank', version: VERSION, anweisung: system, gespraech, frage: rest.at(-1)?.content ?? '', nachrichten: rest }),
           });
           text = await oben.text();
-        } catch (f) { return json(502, { fehler: f?.name === 'TimeoutError' ? 'flow_zeit' : 'nicht_erreichbar', text: String(f?.cause?.code ?? '') }); }
+        } catch (f) { return json(502, { fehler: abgelaufen ? 'flow_zeit' : 'nicht_erreichbar', text: String(f?.cause?.code ?? '') }); } finally { clearTimeout(uhr); }
         if (!oben.ok) {
           console.error(`Flow antwortet mit ${oben.status}: ${schwaerze(text.slice(0, 300))}`);
           return json(502, { fehler: 'flow', status: oben.status });
@@ -200,12 +206,12 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
         if (/^\s*[{"]/.test(text)) { try { const j = JSON.parse(text); inhalt = typeof j === 'string' ? j : typeof j?.antwort === 'string' ? j.antwort : typeof j?.text === 'string' ? j.text : ''; } catch { /* kein JSON: als Text nehmen */ } }
         if (!inhalt.trim() || inhalt.length > GRENZE) return json(502, { fehler: 'flow_antwort' });
         antwort.writeHead(200, { ...KOPFZEILEN, 'Content-Type': 'text/event-stream; charset=utf-8' });
-        return antwort.end(`data: ${JSON.stringify({ choices: [{ delta: { content: inhalt }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+        return antwort.end(`data: ${JSON.stringify({ choices: [{ delta: { content: schwaerze(inhalt) }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
       }
       let oben;
       try {
         oben = await fetch(`${konfig.modell.adresse}/chat/completions`, {
-          method: 'POST', headers: { ...kopfOben(), 'Content-Type': 'application/json' }, signal: abbruch.signal,
+          method: 'POST', headers: { ...kopfOben(), 'Content-Type': 'application/json' }, redirect: 'manual', signal: abbruch.signal,
           body: JSON.stringify({ model: modell, messages: nachrichten.map((n) => ({ role: n.role, content: n.content })), stream: true, temperature: 0.2 }),
         });
       } catch (f) { return json(502, { fehler: 'nicht_erreichbar', text: String(f?.cause?.code ?? f?.name ?? '') }); }
@@ -249,7 +255,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
       if (!konfig.n8n) return json(403, { fehler: 'kein_n8n' });
       try {
         const oben = await fetch(konfig.n8n.webhook, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(15000),
           body: JSON.stringify({ quelle: 'bpmn-werkbank', version: VERSION, art: String(daten?.art ?? ''), name: String(daten?.name ?? ''), inhalt: daten?.inhalt ?? null }),
         });
         return json(oben.ok ? 200 : 502, { ok: oben.ok, status: oben.status });
@@ -258,7 +264,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     return json(404, { fehler: 'unbekannt' });
   }
 
-  const schwaerze = (text) => (konfig.modell?.schluessel ? text.split(konfig.modell.schluessel).join('***') : text).replace(/(Bearer\s+)\S+/gi, '$1***').replace(/\b(sig|code)=[^&\s"']+/gi, '$1=***');
+  const schwaerze = (text) => [konfig.modell?.schluessel, ...(konfig.modell?.geheim ?? [])].filter(Boolean).reduce((aus, wert) => aus.split(wert).join('***'), text).replace(/(Bearer\s+)\S+/gi, '$1***').replace(/\b(sig|code)=[^&\s"']+/gi, '$1=***');
   const kopfOben = () => (konfig.modell.schluessel ? { Authorization: `Bearer ${konfig.modell.schluessel}` } : {});
 
   return new Promise((ok, fehler) => {

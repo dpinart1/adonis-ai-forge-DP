@@ -488,7 +488,11 @@
     "kopie_uebernehmen": "Check and accept",
     "kopie_kein_json": "The answer contains no json block. Ask the agent to output the result and paste the complete answer.",
     "kopie_fehler": "The answer does not pass the check and was not accepted:",
-    "kopie_korrektur": "Copy correction request"
+    "kopie_korrektur": "Copy correction request",
+    "nicht_uebernommen": "The result passed the check but could not be loaded as a model and was not accepted. The reason is shown on the “Model” page.",
+    "kopie_erwartet_analyse": "The answer contains a process, but the route “Analyse the process” expects an analysis. It was not accepted. To replace the model with this process, choose the route “Change the process”.",
+    "kopie_erwartet_prozess": "The answer contains an analysis, but this route expects a process. It was not accepted. For an analysis choose the route “Analyse the process”.",
+    "liest": "Reading documents ({anzahl}) …"
   },
   "start": {
     "titel": "Five steps from a described flow to a checked model",

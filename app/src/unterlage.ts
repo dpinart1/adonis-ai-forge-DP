@@ -62,25 +62,51 @@ export async function ausZip(daten: Uint8Array, gesucht: string): Promise<Uint8A
   return null;
 }
 
-/** Text aus dem Hauptdokument einer Word-Datei: Absaetze als Zeilen, Tabellenzellen mit " | " getrennt. */
+/** Text aus dem Hauptdokument einer Word-Datei: Absaetze als Zeilen, Tabellenzellen mit " | " getrennt.
+ *  Ein einziger Durchlauf ueber die Tags: die Laufzeit waechst linear, auch bei kaputtem oder praepariertem XML. */
 export function textAusWordXml(xml: string): string {
-  const absatz = (p: string): string => {
-    let aus = '';
-    for (const m of p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\b[^>]*\/>|<w:(?:br|cr)\b[^>]*\/>/g)) aus += m[1] !== undefined ? entitaeten(m[1]) : m[0].startsWith('<w:tab') ? '\t' : '\n';
-    return aus.trim();
-  };
-  const absaetze = (teil: string): string[] => [...teil.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g)].map((m) => absatz(m[1]));
   const zeilen: string[] = [];
-  // Tabellen zeilenweise, alles andere absatzweise; die Reihenfolge im Dokument bleibt erhalten
-  let rest = 0;
-  for (const t of xml.matchAll(/<w:tbl(?:\s[^>]*)?>([\s\S]*?)<\/w:tbl>/g)) {
-    zeilen.push(...absaetze(xml.slice(rest, t.index)));
-    for (const r of t[1].matchAll(/<w:tr(?:\s[^>]*)?>([\s\S]*?)<\/w:tr>/g))
-      zeilen.push([...r[1].matchAll(/<w:tc(?:\s[^>]*)?>([\s\S]*?)<\/w:tc>/g)].map((c) => absaetze(c[1]).filter(Boolean).join(' ')).join(' | '));
-    rest = t.index + t[0].length;
+  let tiefe = 0;                       // Tabellen ineinander; nur die aeusserste bildet Zeilen
+  let zelle: string[] | null = null;   // Absaetze der aeusseren Zelle
+  let reihe: string[] | null = null;   // Zellen der aeusseren Tabellenzeile
+  let absatz: string | null = null;
+  const schliesseAbsatz = (): void => {
+    if (absatz === null) return;
+    const text = absatz.trim(); absatz = null;
+    if (zelle) { if (text) zelle.push(text); } else if (tiefe === 0) zeilen.push(text);
+  };
+  const schliesseZelle = (): void => { schliesseAbsatz(); if (zelle && reihe) reihe.push(zelle.join(' ')); zelle = null; };
+  const schliesseReihe = (): void => { schliesseZelle(); if (reihe) zeilen.push(reihe.join(' | ')); reihe = null; };
+  const tags = /<(\/?)w:(tbl|tab|tr|tc|t|p|br|cr)\b([^>]*)>/g;
+  for (let m = tags.exec(xml); m; m = tags.exec(xml)) {
+    const zu = m[1] === '/', name = m[2], leer = m[3].endsWith('/');
+    if (name === 'tbl') {
+      if (zu) { if (tiefe > 0 && --tiefe === 0) schliesseReihe(); } else if (!leer) { if (tiefe === 0) schliesseAbsatz(); tiefe++; }
+    } else if (name === 'tr') {
+      if (tiefe === 1) { if (zu) schliesseReihe(); else if (!leer) { schliesseReihe(); reihe = []; } }
+    } else if (name === 'tc') {
+      if (tiefe === 1 && reihe) { if (zu) schliesseZelle(); else if (!leer) { schliesseZelle(); zelle = []; } }
+    } else if (name === 'p') {
+      if (zu) schliesseAbsatz(); else { schliesseAbsatz(); if (!leer) absatz = ''; }
+    } else if (absatz !== null && !zu) {
+      if (name === 'tab') absatz += '\t';
+      else if (name === 'br' || name === 'cr') absatz += '\n';
+      else if (!leer) {
+        // <w:t>: der Text reicht bis zum naechsten Tag
+        const ende = xml.indexOf('<', tags.lastIndex);
+        absatz += entitaeten(xml.slice(tags.lastIndex, ende < 0 ? xml.length : ende));
+      }
+    }
   }
-  zeilen.push(...absaetze(xml.slice(rest)));
+  schliesseReihe(); schliesseAbsatz();
   return zeilen.filter((z) => z.trim()).join('\n');
+}
+
+/** Pfad des Hauptdokuments laut Paketbeziehungen; die meisten Dateien nutzen word/document.xml. */
+async function wordHauptteil(daten: Uint8Array): Promise<string> {
+  const bezug = await ausZip(daten, '_rels/.rels');
+  const ziel = bezug ? /<Relationship\b[^>]*\bType="[^"]*\/officeDocument"[^>]*>/.exec(new TextDecoder().decode(bezug))?.[0].match(/\bTarget="([^"]+)"/)?.[1] : null;
+  return ziel ? ziel.replace(/^\//, '') : 'word/document.xml';
 }
 
 async function textAusPdf(daten: Uint8Array): Promise<{ text: string; seiten: number }> {
@@ -112,7 +138,7 @@ export async function leseUnterlage(datei: File): Promise<Unterlage> {
     if (TEXT_ENDUNGEN.includes(e)) { const text = await datei.text(); return text.trim() ? { text } : { fehler: 'leer' }; }
     const daten = new Uint8Array(await datei.arrayBuffer());
     if (e === 'docx') {
-      const xml = await ausZip(daten, 'word/document.xml');
+      const xml = await ausZip(daten, await wordHauptteil(daten)) ?? await ausZip(daten, 'word/document.xml');
       if (!xml) return { fehler: 'unlesbar' };
       const text = textAusWordXml(new TextDecoder().decode(xml));
       return text ? { text } : { fehler: 'leer' };

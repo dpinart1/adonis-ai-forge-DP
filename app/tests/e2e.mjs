@@ -605,6 +605,31 @@ try {
   await seite.waitForFunction(() => document.getElementById('kopie-ergebnis').textContent.includes('Analyse'));
   await seite.click('.menue-punkt[data-seite="analyse"]');
   pruefe(await seite.locator('#befundliste article').count() > 0, 'Kopierweg: eingefuegte Analyse erscheint nicht');
+  // Der Arbeitsweg bestimmt, was angenommen wird: ein Prozess im Weg "analysieren" ersetzt das Modell nicht
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.fill('#kopie-antwort', gutText.replace('"name": "Wohngeld beantragen"', '"name": "Wohngeld neu"'));
+  await seite.click('#kopie-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('kopie-ergebnis').textContent.includes('Analyse erwartet'));
+  pruefe(await seite.textContent('#prozessname') === 'Wohngeld beantragen' && await seite.inputValue('#kopie-antwort') !== '', 'Kopierweg: Prozess wird im Arbeitsweg Analyse als Modell uebernommen');
+  // Ein Ladefehler verschwindet, sobald danach etwas erfolgreich geladen wird, hier eine Analyse
+  await seite.setInputFiles('#datei', join(ausgabe, 'kaputt.bpmn'));
+  await seite.waitForSelector('#ladefehler:not([hidden])');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen_analyse.md'));
+  await seite.waitForSelector('#befundliste article');
+  pruefe(await seite.isHidden('#ladefehler'), 'Ladefehler bleibt nach erfolgreich geladener Analyse stehen');
+  // Das Urteil im Kopierweg gehoert zum Modell: nach dem Laden eines anderen Prozesses steht es nicht mehr da
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.fill('#kopie-antwort', readFileSync(join(faelle2, 'wohngeld_beantragen_analyse.md'), 'utf8'));
+  await seite.click('#kopie-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('kopie-ergebnis').textContent.includes('übernommen'));
+  await seite.setInputFiles('#datei', join(faelle2, 'pruefauftrag_abwickeln.md'));
+  await seite.waitForFunction(() => document.getElementById('dateiname').textContent.startsWith('pruefauftrag'));
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  pruefe(await seite.locator('#kopie-ergebnis *').count() === 0, 'Kopierweg: Urteil zum vorigen Modell bleibt nach Modellwechsel stehen');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen.md'));
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');
+  await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen_analyse.md'));
+  await seite.waitForSelector('#befundliste article');
   await seite.screenshot({ path: join(ausgabe, `${art}-kopierweg.png`) });
 
   pruefe(konsole.length === 0, `Konsolenfehler: ${konsole.slice(0, 3).join(' | ')}`);

@@ -226,6 +226,8 @@ async function ladeInhalt(name: string, text: string, wechsle = true, alsAenderu
     ladefehler = null; zeichneLadefehler();
     nachLaden();
     knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeichneDetail();
+    // Der Assistent zeigt Angaben zum geladenen Prozess (Auftrag, Urteil): nach einem Modellwechsel neu zeichnen.
+    assistent.zeichne();
     zeigeSeite(wechsle ? 'modell' : seite);
     return true;
   } catch (grund) {
@@ -314,6 +316,7 @@ async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<
   if (!prozess) { analyseFehler = t('analyse.fehler_ohne_prozess', { name }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
   const geprueft = pruefeAnalyse(roh, prozess);
   if (!geprueft.analyse) { analyseFehler = t('analyse.fehler_datei', { name, grund: geprueft.befunde.map(befundText).join(' ') }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
+  ladefehler = null; zeichneLadefehler();
   analyseRoh = roh; analyseStand = JSON.stringify(alsRoh(prozess)); analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
   await zeigeSicht('ist');
   zeichneAnalyse();
@@ -404,7 +407,7 @@ async function uebernimm(neu: Prozess, danach?: Bezug, alsRueckschritt = false):
   knoepfe(); zeichneHinweise(); zeichneAnalyse(); zeichneDetail(); zeigeSeite(seite);
   if (danach) modell.zeige(elementVon(danach));
 }
-function rueckgaengig(): void { const vorher = verlauf.pop(); if (vorher) void uebernimm(vorher, undefined, true); }
+function rueckgaengig(): void { const vorher = verlauf.pop(); if (vorher) { ladefehler = null; zeichneLadefehler(); void uebernimm(vorher, undefined, true); } }
 
 const TYPEN: readonly Typ[] = ['start', 'aufgabe', 'entscheidung', 'parallel', 'zwischenereignis', 'ende'];
 function feld(titel: string, eingabe: HTMLElement): HTMLElement { return h('label', { class: 'feld' }, h('span', {}, titel), eingabe); }
@@ -714,7 +717,7 @@ function zeichneDaten(): void {
 // ---------- Assistent ----------
 const assistent = erstelleAssistent(nach('assistent-inhalt'), {
   status: () => status, prozess: () => prozess, befundText,
-  uebernimm: async (name, markdown) => { await ladeInhalt(name, markdown, false, true); },
+  uebernimm: (name, markdown) => ladeInhalt(name, markdown, false, true),
   speichere: (name, markdown) => herunterladen(markdown, 'text/markdown', name),
   zurSeite: (name) => zeigeSeite(name),
 });

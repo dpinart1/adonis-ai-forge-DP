@@ -117,7 +117,7 @@ interface Nachricht {
 export interface AssistentUmfeld {
   status(): Status; prozess(): Prozess | null; befundText(b: Befund): string;
   /** Uebernimmt ein geprueftes Ergebnis (Markdown mit JSON-Block) in die Werkbank. */
-  uebernimm(name: string, markdown: string): Promise<void>;
+  uebernimm(name: string, markdown: string): Promise<boolean>;
   speichere(name: string, markdown: string): void; zurSeite(seite: string): void;
 }
 
@@ -149,7 +149,11 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   // Gilt die Wahl des Nutzers; ohne Wahl der direkte Kanal, sobald einer eingerichtet ist (der Status kommt erst nach dem Start).
   let kanalWahlNutzer: 'direkt' | 'kopie' | null = null;
   let wunsch = '', kopieAntwort = '', kopieMeldung = '';
-  let kopieUrteil: Urteil | null = null;
+  let kopieUrteil: Urteil | { art: 'falsch'; erwartet: 'prozess' | 'analyse' } | { art: 'zeichnen' } | null = null;
+  /** Der Prozess, zu dem das angezeigte Urteil gehoert; nach einem Modellwechsel gilt es nicht mehr. */
+  let kopieStand: Prozess | null = null;
+  /** Unterlagen, die gerade gelesen werden. */
+  let liest = 0;
 
   const rolle = (n: Nachricht) => ({ role: n.rolle, content: n.text });
   // Leere Antworten (Fehler, Abbruch) und verworfene Nachrichten gehen nicht erneut an das Modell.
@@ -190,8 +194,8 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
     const urteil = beurteile(antwort.text, u.prozess());
     if (urteil.art === 'ok') {
       korrekturen = 0;
-      antwort.ergebnis = { was: urteil.was, name: urteil.name };
-      await u.uebernimm(`${urteil.name}${urteil.was === 'analyse' ? '_analyse' : ''}.md`, antwort.text);
+      if (await u.uebernimm(`${urteil.name}${urteil.was === 'analyse' ? '_analyse' : ''}.md`, antwort.text)) antwort.ergebnis = { was: urteil.was, name: urteil.name };
+      else antwort.fehler = t('assistent.nicht_uebernommen');
       zeichne();
     } else if (urteil.art === 'fehler') {
       antwort.befunde = urteil.befunde;
@@ -204,7 +208,7 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
 
   function sende(): void {
     const text = entwurf.trim();
-    if (laeuft || (!text && !anhang.length)) return;
+    if (laeuft || liest > 0 || (!text && !anhang.length)) return;
     const voll = [text, ...anhang.map((a) => `UNTERLAGE ${a.name}:\n${a.text}`)].filter(Boolean).join('\n\n');
     const namen = anhang.map((a) => a.name);
     entwurf = ''; anhang = []; korrekturen = 0;
@@ -212,12 +216,18 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   }
 
   async function haengeAn(dateien: FileList | null): Promise<void> {
-    for (const datei of [...(dateien ?? [])]) {
-      // Word und PDF werden hier im Browser in Text umgewandelt; an das Modell geht nur dieser Text.
-      const u = await leseUnterlage(datei);
-      if ('fehler' in u) { alert(t(`assistent.anhang_${u.fehler}`, { name: datei.name })); continue; }
-      if (u.text.length > MAX_UNTERLAGE) { alert(t('assistent.anhang_gross', { name: datei.name })); continue; }
-      anhang.push({ name: datei.name, text: u.text });
+    const liste = [...(dateien ?? [])];
+    if (!liste.length) return;
+    // Solange gelesen wird, ist Senden gesperrt: sonst ginge die Nachricht ohne ihre Unterlage ab.
+    liest += liste.length; zeichne();
+    for (const datei of liste) {
+      try {
+        // Word und PDF werden hier im Browser in Text umgewandelt; an das Modell geht nur dieser Text.
+        const u = await leseUnterlage(datei);
+        if ('fehler' in u) alert(t(`assistent.anhang_${u.fehler}`, { name: datei.name }));
+        else if (u.text.length > MAX_UNTERLAGE) alert(t('assistent.anhang_gross', { name: datei.name }));
+        else anhang.push({ name: datei.name, text: u.text });
+      } finally { liest--; }
     }
     zeichne();
   }
@@ -246,9 +256,16 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   }
   async function uebernimmKopie(): Promise<void> {
     const text = kopieAntwort;
-    kopieUrteil = beurteile(text, u.prozess());
+    const urteil = beurteile(text, u.prozess());
     kopieMeldung = '';
-    if (kopieUrteil.art === 'ok') { kopieAntwort = ''; await u.uebernimm(`${kopieUrteil.name}${kopieUrteil.was === 'analyse' ? '_analyse' : ''}.md`, text); }
+    // Der Arbeitsweg bestimmt, was erwartet wird: eine Analyse ersetzt kein Modell und umgekehrt.
+    const erwartet = weg === 'analysieren' ? 'analyse' : 'prozess';
+    if (urteil.art === 'ok' && urteil.was !== erwartet) kopieUrteil = { art: 'falsch', erwartet };
+    else if (urteil.art === 'ok') {
+      if (await u.uebernimm(`${urteil.name}${urteil.was === 'analyse' ? '_analyse' : ''}.md`, text)) { kopieAntwort = ''; kopieUrteil = urteil; }
+      else kopieUrteil = { art: 'zeichnen' };
+    } else kopieUrteil = urteil;
+    kopieStand = u.prozess();
     zeichne();
   }
 
@@ -271,6 +288,8 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
     if (k?.art === 'ok') ergebnis.append(h('div', { class: 'ergebnis' }, h('strong', {}, t(`assistent.ergebnis_${k.was}`, { name: k.name })),
       h('button', { class: 'knopf klein-knopf', type: 'button', onclick: () => u.zurSeite(k.was === 'analyse' ? 'analyse' : 'modell') }, t(`assistent.ansehen_${k.was}`))));
     else if (k?.art === 'nichts') ergebnis.append(h('p', { class: 'fehlertext' }, t('assistent.kopie_kein_json')));
+    else if (k?.art === 'falsch') ergebnis.append(h('p', { class: 'fehlertext' }, t(`assistent.kopie_erwartet_${k.erwartet}`)));
+    else if (k?.art === 'zeichnen') ergebnis.append(h('p', { class: 'fehlertext' }, t('assistent.nicht_uebernommen')));
     else if (k?.art === 'fehler') {
       const zeilen = k.befunde.map((b) => u.befundText(b));
       ergebnis.append(h('p', { class: 'fehlertext' }, t('assistent.kopie_fehler')), h('ul', { class: 'befunde fehlerliste' }, ...zeilen.map((z) => h('li', {}, z))),
@@ -301,6 +320,7 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   function zeichne(): void {
     const s = u.status();
     const kanal: 'direkt' | 'kopie' = s.modell ? kanalWahlNutzer ?? 'direkt' : 'kopie';
+    if (kopieUrteil && u.prozess() !== kopieStand) kopieUrteil = null;
     const p = u.prozess();
     const brauchtProzess = (weg === 'analysieren' || weg === 'aendern') && !p;
     const direktName = !s.modell ? t('assistent.kanal_aus') : s.modell.art === 'flow' ? t('assistent.kanal_flow') : t('assistent.kanal_modell');
@@ -338,8 +358,9 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
       ...(anhang.length ? [h('p', { class: 'gedaempft klein', id: 'chat-anhang' }, t('assistent.unterlagen', { namen: anhang.map((a) => a.name).join(', ') }), ' ',
         h('button', { class: 'verweis', type: 'button', onclick: () => { anhang = []; zeichne(); } }, t('assistent.anhang_weg')))] : []),
       h('div', { class: 'chat-eingabe' }, eingabe, datei, h('div', { class: 'gruppe' },
-        laeuft ? knopf('chat-stopp', t('assistent.stopp'), () => abbruch?.abort(), 'knopf knopf-gefahr') : knopf('chat-senden', t('assistent.senden'), sende, 'knopf knopf-haupt', brauchtProzess),
-        knopf('chat-anhang-knopf', t('assistent.anhaengen'), () => datei.click(), 'knopf', laeuft))),
+        laeuft ? knopf('chat-stopp', t('assistent.stopp'), () => abbruch?.abort(), 'knopf knopf-gefahr') : knopf('chat-senden', t('assistent.senden'), sende, 'knopf knopf-haupt', brauchtProzess || liest > 0),
+        knopf('chat-anhang-knopf', t('assistent.anhaengen'), () => datei.click(), 'knopf', laeuft || liest > 0),
+        liest > 0 ? h('span', { class: 'gedaempft klein', id: 'chat-liest', 'aria-live': 'polite' }, t('assistent.liest', { anzahl: liest })) : null)),
     );
     const protokoll = ziel.querySelector<HTMLElement>('#chat-verlauf');
     if (protokoll) protokoll.scrollTop = protokoll.scrollHeight;

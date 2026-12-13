@@ -1,8 +1,8 @@
 // Server: Betriebsart, Schutz der Schnittstelle, Weitergabe an Sprachmodell und n8n (gegen einen Stellvertreter), MCP.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, request, type Server } from 'node:http';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -292,7 +292,9 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
       a.on('end', () => {
         const body = JSON.parse(roh);
         anfragen.push({ url: a.url ?? '', body });
-        if (body.frage === 'kaputt') { r.writeHead(500); return r.end(`Fehler bei ${adresse}`); }
+        if (body.frage === 'kaputt') { r.writeHead(500); return r.end(`Fehler bei ${adresse} und kodiert ${encodeURIComponent(adresse)} {"sig":"GEHEIM-SIG"}`); }
+        if (body.frage === 'umleitung') { r.writeHead(307, { Location: `http://127.0.0.1:${portVon(stub)}/fremd` }); return r.end(); }
+        if (body.frage === 'echo') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ antwort: `Aufgerufen ueber ${adresse}` })); }
         if (body.frage === 'leer') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end('{}'); }
         if (body.frage === 'text') { r.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return r.end('Antwort als Text mit {Klammer}'); }
         if (body.frage === 'traege') return void setTimeout(() => { r.writeHead(200); r.end('zu spaet'); }, 1500);
@@ -368,6 +370,41 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
     expect(anfragen).toHaveLength(0);
   });
 
+  it('folgt keiner Umleitung: Inhalte gehen nur an den eingetragenen Host', async () => {
+    anfragen.length = 0;
+    const r = await frage('umleitung');
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ fehler: 'flow', status: 307 });
+    expect(anfragen.map((a) => a.url.split('?')[0])).toEqual(['/workflows/abc/triggers/manual/paths/invoke']);
+  });
+
+  it('schwaerzt den Zugangswert der Adresse auch in einer Antwort des Flows und im Protokoll', async () => {
+    const strom = await (await frage('echo')).text();
+    expect(strom).toContain('Aufgerufen ueber');
+    expect(strom).not.toContain('GEHEIM');
+    const zeilen: string[] = [];
+    const alt = console.error;
+    console.error = (...a: unknown[]) => { zeilen.push(a.join(' ')); };
+    try { await frage('kaputt'); } finally { console.error = alt; }
+    expect(zeilen.join('\n')).toContain('Flow antwortet mit 500');
+    expect(zeilen.join('\n')).not.toContain('GEHEIM');
+  });
+
+  it('faellt bei unbrauchbarer Wartezeit auf die Vorgabe zurueck', async () => {
+    const pfad = konfigDatei({ modus: 'flow', flow: { adresse } });
+    const port = 4797;
+    const kind = spawn('node', [fileURLToPath(new URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: pfad, WERKBANK_FLOW_ZEIT: 'abc' } });
+    try {
+      await new Promise<void>((ok, nein) => {
+        let aus = '';
+        kind.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok(); });
+        setTimeout(() => nein(new Error(`Server startet nicht: ${aus}`)), 8000);
+      });
+      const r = await post(`http://127.0.0.1:${port}`, '/api/chat', { nachrichten: [{ role: 'user', content: 'hallo' }] });
+      expect(r.status).toBe(200);
+    } finally { kind.kill(); }
+  });
+
   it('gibt nach der eingestellten Wartezeit auf', async () => {
     const pfad = konfigDatei({ modus: 'flow', flow: { adresse } });
     // Eigener Prozess, weil die Wartezeit beim Start aus der Umgebung gelesen wird
@@ -383,5 +420,57 @@ describe('Betriebsart flow (Power Automate, gegen einen Stellvertreter)', () => 
       expect(r.status).toBe(502);
       expect(await r.json()).toMatchObject({ fehler: 'flow_zeit' });
     } finally { kind.kill(); }
+  });
+});
+
+describe('Einrichtung und Installation (Haertung nach der getrennten Pruefung)', () => {
+  const app = fileURLToPath(new URL('..', import.meta.url));
+  /** Kopie der Server- und Startdateien an einem eigenen Ort, damit nichts im Repository beruehrt wird. */
+  const paket = (ort: string) => {
+    mkdirSync(join(ort, 'server'), { recursive: true });
+    for (const f of ['server.mjs', 'einrichten.mjs']) cpSync(join(app, 'server', f), join(ort, 'server', f));
+    for (const f of ['installieren.command', 'start.command', 'home-einrichten.command', 'flow-einrichten.command', 'package.json']) cpSync(join(app, f), join(ort, f));
+    return ort;
+  };
+  const umgebung = (heim: string, mehr: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: heim, USERPROFILE: heim, ...mehr });
+
+  it('uebernimmt eine aeltere Konfiguration aus dem Programmordner und stellt sie fuer diesen Rechner aus', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-alt-'));
+    const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
+    mkdirSync(heim);
+    writeFileSync(join(ort, 'werkbank.config.json'), JSON.stringify({ modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'mein-modell' } }));
+    const lauf = spawnSync('node', [join(ort, 'server/einrichten.mjs')], { env: umgebung(heim), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    const neu = JSON.parse(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8'));
+    expect(neu).toMatchObject({ modus: 'home', modell: { name: 'mein-modell' } });
+    expect(neu.rechner).toBeTruthy();
+    expect(existsSync(join(ort, 'werkbank.config.json'))).toBe(false);
+    expect(existsSync(join(ort, 'werkbank.config.json.alt'))).toBe(true);
+    // Der Server desselben Pakets liest danach die Datei im Benutzerordner und ist in der Betriebsart home
+    const status = spawnSync('node', ['-e', `import(${JSON.stringify(join(ort, 'server/server.mjs'))}).then((m) => console.log(JSON.stringify(m.ladeKonfig())))`], { env: umgebung(heim), encoding: 'utf8' });
+    expect(JSON.parse(status.stdout)).toMatchObject({ modus: 'home', fehler: [], modell: { name: 'mein-modell' } });
+  });
+
+  it('weigert sich zu installieren, wenn das Paket im Installationsordner liegt, und laesst es unberuehrt', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-inst-'));
+    const ziel = join(wurzel, 'ziel'), ort = paket(join(ziel, 'bpmn-werkbank-x'));
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(wurzel, { WERKBANK_ZIEL: ziel, WERKBANK_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
+    expect(lauf.status).not.toBe(0);
+    expect(lauf.stdout).toContain('Installationsordner');
+    expect(existsSync(join(ort, 'server/server.mjs'))).toBe(true);
+  });
+
+  it('ersetzt eine vorhandene Installation und sichert deren Konfiguration in den Benutzerordner', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-upd-'));
+    const ort = paket(join(wurzel, 'quelle')), ziel = join(wurzel, 'ziel'), heim = join(wurzel, 'heim');
+    mkdirSync(ziel); mkdirSync(heim);
+    writeFileSync(join(ziel, 'werkbank.config.json'), '{"modus":"home","rechner":"alt"}');
+    writeFileSync(join(ziel, 'ueberbleibsel.txt'), 'alt');
+    const lauf = spawnSync('bash', [join(ort, 'installieren.command')], { env: umgebung(heim, { WERKBANK_ZIEL: ziel, WERKBANK_SCHREIBTISCH: join(wurzel, 'kein-schreibtisch') }), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    expect(readFileSync(join(heim, '.bpmn-werkbank/werkbank.config.json'), 'utf8')).toBe('{"modus":"home","rechner":"alt"}');
+    expect(existsSync(join(ziel, 'server/server.mjs'))).toBe(true);
+    expect(existsSync(join(ziel, 'ueberbleibsel.txt'))).toBe(false);
+    expect(existsSync(`${ziel}.neu`)).toBe(false);
   });
 });
