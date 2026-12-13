@@ -137,7 +137,8 @@ try {
   await seite.click('#einst-reset');
   pruefe(await seite.getAttribute('html', 'lang') === 'de' && await seite.getAttribute('html', 'data-theme') === 'dunkel', 'Zuruecksetzen stellt Deutsch und System-Theme nicht wieder her');
 
-  // Fehlerpfade: falsche Endung, kaputter Inhalt, BPMN ohne Diagrammdaten
+  // Fehlerpfade ohne geladenes Modell: falsche Endung, kaputter Inhalt, BPMN ohne Diagrammdaten
+  await seite.reload();
   await seite.click('.menue-punkt[data-seite="modell"]');
   const faelle = [
     ['notiz.txt', 'Schritt 1: Antrag pruefen'],
@@ -157,6 +158,17 @@ try {
   await seite.setInputFiles('#datei', join(beispiele, dateien[0]));
   await seite.waitForFunction((n) => document.getElementById('dateiname').textContent.startsWith(n), dateien[0]);
   pruefe(await seite.isHidden('#fehler'), 'Fehlermeldung bleibt nach erfolgreichem Laden stehen');
+  // Dieselben Fehler, waehrend ein Modell geladen ist (Entscheidung zu Befund F8): das Modell bleibt, der Fehler steht darueber
+  const formenVorher = await seite.locator('#leinwand .djs-shape').count();
+  for (const [name] of faelle) {
+    await seite.setInputFiles('#datei', join(ausgabe, name));
+    await seite.waitForFunction((n) => document.getElementById('ladefehler').textContent.includes(n), name, { timeout: 5000 }).catch(() => {});
+    pruefe(await seite.isVisible('#ladefehler') && (await seite.innerText('#ladefehler')).includes(name) && (await seite.innerText('#ladefehler-bleibt')).includes('unverändert geladen'), `${name}: Ladefehler bei geladenem Modell wird nicht gemeldet`);
+    pruefe(await seite.isHidden('#fehler') && (await seite.textContent('#dateiname')).startsWith(dateien[0]) && await seite.isEnabled('#export')
+      && await seite.locator('#leinwand .djs-shape').count() === formenVorher, `${name}: Ladefehler verwirft oder leert das geladene Modell`);
+  }
+  await seite.click('#ladefehler-zu');
+  pruefe(await seite.isHidden('#ladefehler'), 'Ladefehler laesst sich nicht ausblenden');
 
   // ---------- Prozessbeschreibung (Markdown mit Prozess-JSON) einlesen ----------
   pruefe(await seite.isDisabled('#export') === false, 'Export ist bei geladenem Modell gesperrt');
@@ -196,8 +208,18 @@ try {
   await seite.click('#hinweise button');
   pruefe(await seite.isHidden('#hinweise'), 'Hinweisleiste laesst sich nicht ausblenden');
 
-  // Fehler in der Prozessbeschreibung: kein Modell, Liste der Fehler, Export gesperrt
+  // Fehler in der Prozessbeschreibung bei geladenem Modell (Entscheidung zu Befund F8): Liste der Fehler, das Modell bleibt unveraendert
   const kaputt = structuredClone(roh); kaputt.schritte[0].weiter = ['nirgends']; kaputt.nachrichten[0].nach = 'k_ende';
+  const nameVorher = await seite.textContent('#prozessname');
+  await seite.setInputFiles('#datei', schreibe('fehler.json', kaputt));
+  await seite.waitForSelector('#ladefehler:not([hidden])');
+  const bleibt = await seite.innerText('#ladefehler');
+  pruefe(bleibt.includes('fehler.json') && bleibt.includes('nirgends') && await seite.locator('#ladefehler li').count() >= 2, 'Fehlerliste fehlt, wenn ein Modell geladen ist');
+  pruefe(await seite.isHidden('#fehler') && await seite.isEnabled('#export') && nameVorher.length > 3 && await seite.textContent('#prozessname') === nameVorher
+    && (await seite.textContent('#dateiname')).startsWith('hinweis.json') && await seite.locator('#leinwand .djs-shape').count() > 5, 'Fehlerhafte Datei verwirft das geladene Modell');
+  await seite.screenshot({ path: join(ausgabe, `${art}-ladefehler.png`) });
+  // Ohne geladenes Modell wie bisher: kein Modell, Liste der Fehler, Export gesperrt
+  await seite.reload();
   await seite.setInputFiles('#datei', schreibe('fehler.json', kaputt));
   await seite.waitForSelector('#fehler:not([hidden])');
   const fehlerText = await seite.innerText('#fehler');
@@ -468,8 +490,9 @@ try {
   await seite.click('.menue-punkt[data-seite="daten"]');
   await seite.fill('#einfuegen', 'Das ist kein Prozess.');
   await seite.click('#einfuegen-uebernehmen');
-  await seite.waitForSelector('#fehler:not([hidden])');
-  pruefe(await seite.isVisible('#seite-modell'), 'Fehler beim Einfuegen wird nicht gezeigt');
+  // Ein Modell ist geladen: der Fehler steht ueber dem Diagramm, das Modell bleibt (Entscheidung zu Befund F8)
+  await seite.waitForSelector('#ladefehler:not([hidden])');
+  pruefe(await seite.isVisible('#seite-modell') && (await seite.innerText('#ladefehler')).includes('eingefuegt.md') && (await seite.textContent('#dateiname')).startsWith('eingefuegt.md') && await seite.isEnabled('#export'), 'Fehler beim Einfuegen wird nicht gezeigt oder verwirft das Modell');
   await seite.click('.menue-punkt[data-seite="daten"]');
   pruefe(await seite.inputValue('#einfuegen') === 'Das ist kein Prozess.', 'Fehlgeschlagenes Einfuegen leert das Eingabefeld');
   // Qualitaetsurteil haengt an den Befunden, nicht am Hinweiskasten: Schliessen aendert das Urteil nicht (Befund F5)
