@@ -129,6 +129,30 @@ Die übrigen Punkte des Prüfauftrags (Bericht über gescheiterte Angriffe, Lüc
 - **Microsoft-Angaben** (Auslöser, „Jeder“ als Voraussetzung, 120 Sekunden, Aktion „Prompt ausführen“) stammen aus Microsoft Learn, Stand Dezember 2026. Nicht geprüft: ein echter Flow, Lizenz, DLP, Eingabegrenze und Antwortzeit des AI-Builder-Modells, Firmen-Proxy, der Ausdruck für die Antwort-Aktion.
 - **Offen:** Der Flow muss auf „Jeder“ stehen, weil die Werkbank kein Entra-ID-Token mitschickt. Eine Anmeldung mit Token wäre der sicherere Weg und ist nicht gebaut.
 
+## Zweite getrennte Prüfung (0.9.2)
+
+Eine eigene Prüfsitzung hat die Änderungen seit 0.7.0 gelesen und angegriffen (Stand `a509097`): zehn Befunde, keiner hoch.
+
+| Nr. | Befund | Stand |
+|---|---|---|
+| 1 | Aufruf des Flows folgte Weiterleitungen | behoben: alle Aufrufe nach außen mit `redirect: 'manual'`, Test |
+| 2 | Präparierte `.docx` fror den Tab ein (quadratische Laufzeit) | behoben: ein linearer Durchlauf, Test |
+| 3 | Installation löschte das eigene Paket, wenn es im Zielordner lag, und die Konfiguration im Programmordner | behoben in `.command` und `.bat`; Test nur für `.command` |
+| 4 | Alte Konfiguration im Programmordner blockierte die Einrichtung | behoben: Benutzerordner hat Vorrang, alte Datei wird übernommen, Test |
+| 5 | Antwort des Flows ungeschwärzt | behoben: Schlüsselwerte der Adresse werden auch in der Antwort ersetzt, Test |
+| 6 | Senden, während eine Unterlage noch gelesen wird | behoben (Sperre); kein automatischer Test |
+| 7 | Fehlerkasten blieb nach späteren erfolgreichen Aktionen stehen | behoben, Abnahme |
+| 8a | Urteil des Kopierwegs galt für ein inzwischen gewechseltes Modell | behoben, Abnahme |
+| 8b | Arbeitsweg bestimmte nicht, was angenommen wird | behoben, Abnahme mit Gegenprobe |
+| 8c | Ein nur angezeigtes BPMN wird über den Kopierweg ohne Rückgängig ersetzt | offen, nicht behoben |
+| 8d | Ergebnis des Ladens wurde nicht ausgewertet | behoben |
+| 9 | `WERKBANK_FLOW_ZEIT` ungeprüft, `AbortSignal.any` brauchte Node 20.3 | behoben, Test |
+| 10 | Verschachtelte Tabellen, `document2.xml` | behoben, Test; ausgeblendeter Word-Text (`w:vanish`) wird weiterhin mitgelesen |
+
+Gegenproben mit dem Code vor der Behebung: Server und Einrichtung 4 Tests rot, Installation 2, Word 4, Abnahme im Browser rot bei 8b. Für 7 und 8a gibt es Prüfungen, aber keine eigene Gegenprobe, weil der Lauf bei 8b abbricht.
+
+Konfiguration: Die Reihenfolge ist `WERKBANK_CONFIG`, dann `~/.bpmn-werkbank/werkbank.config.json`, dann der Programmordner.
+
 ## Offene Punkte
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.

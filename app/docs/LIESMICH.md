@@ -80,5 +80,6 @@ Prozess und Analyse · `LIZENZEN.md` enthaltene Bibliotheken.
 
 - Der Import der erzeugten BPMN-Datei in ARIS ist nicht erprobt. Die Datei besteht die Prüfung gegen das
   BPMN-2.0-Schema der OMG.
-- `start.bat`, `installieren.bat` und `home-einrichten.bat` sind nicht auf Windows erprobt.
+- Alle `.bat`-Dateien (`start`, `installieren`, `home-einrichten`, `flow-einrichten`) sind nicht auf Windows erprobt.
+- Eine erneute Installation behält die Konfiguration im Benutzerordner. Liegt eine ältere Konfiguration noch im Programmordner, wird sie dorthin übernommen.
 - Der Assistent ist mit einem Stellvertreter-Modell geprüft, nicht mit einem bestimmten lokalen Modell.
