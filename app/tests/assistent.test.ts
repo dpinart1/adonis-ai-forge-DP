@@ -48,7 +48,7 @@ describe('Kopierweg zum Copilot-Agenten', () => {
     expect(a).toContain('ÄNDERUNG:\nNach der Prüfung fehlt die Rückfrage.\n');
     expect(a).toContain('Behalte alle übrigen ids');
     expect(a).toContain('prozess-json/1');
-    // Der Prozess im Auftrag ist derselbe, den die Werkbank geladen hat
+    // Der Prozess im Auftrag ist derselbe, den PAVO geladen hat
     const zurueck = pruefe(roh(a));
     expect(zurueck.befunde.filter((b) => b.art === 'fehler')).toEqual([]);
     expect(zurueck.prozess!.name).toBe(prozess.name);
@@ -75,6 +75,6 @@ describe('Kopierweg zum Copilot-Agenten', () => {
   });
 
   it('baut den Korrekturauftrag aus den Befunden', () => {
-    expect(pruefAuftrag(['Schritt a: Folgeschritt b fehlt', 'Name fehlt'])).toBe('PRÜFUNG: Die Ausgabe besteht die Prüfung der Werkbank nicht.\n- Schritt a: Folgeschritt b fehlt\n- Name fehlt\nGib das vollständige Ergebnis korrigiert erneut aus.');
+    expect(pruefAuftrag(['Schritt a: Folgeschritt b fehlt', 'Name fehlt'])).toBe('PRÜFUNG: Die Ausgabe besteht die Prüfung von PAVO nicht.\n- Schritt a: Folgeschritt b fehlt\n- Name fehlt\nGib das vollständige Ergebnis korrigiert erneut aus.');
   });
 });

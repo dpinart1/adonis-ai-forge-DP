@@ -1,10 +1,10 @@
 # Installation durch einen Agenten (Computer Use)
 
-Diese Datei richtet sich an einen Agenten, der die BPMN-Werkbank auf dem Rechner des Nutzers installiert. Sie ist so geschrieben, dass jeder Schritt ein Befehl mit einem prüfbaren Ergebnis ist. Für Menschen gibt es [INSTALLATION.md](INSTALLATION.md). Ein fertiger Auftrag zum Einfügen in Codex steht in [CODEX-INSTALLATION.md](CODEX-INSTALLATION.md).
+Diese Datei richtet sich an einen Agenten, der PAVO auf dem Rechner des Nutzers installiert. Sie ist so geschrieben, dass jeder Schritt ein Befehl mit einem prüfbaren Ergebnis ist. Für Menschen gibt es [INSTALLATION.md](INSTALLATION.md). Ein fertiger Auftrag zum Einfügen in Codex steht in [CODEX-INSTALLATION.md](CODEX-INSTALLATION.md).
 
 ## Auftrag
 
-Installiere die BPMN-Werkbank aus dem Repo `https://github.com/dpinart1/adonis-ai-forge-DP` in den Benutzerordner und weise nach, dass sie startet. Arbeite im Terminal; die Oberfläche brauchst du nur für die Sichtprüfung am Ende.
+Installiere PAVO aus dem Repo `https://github.com/dpinart1/adonis-ai-forge-DP` in den Benutzerordner und weise nach, dass PAVO startet. Arbeite im Terminal; die Oberfläche brauchst du nur für die Sichtprüfung am Ende.
 
 ## Grenzen (verbindlich)
 
@@ -28,7 +28,7 @@ Windows: Befehle in PowerShell ausführen. macOS und Linux: im Terminal.
 | 5 | Enterprise: `node scripts/einspielen.mjs`<br>DP Home: `node scripts/einspielen.mjs --home` | fünf Zeilen `OK 1/5` bis `OK 5/5`, letzte Zeile `ERGEBNIS {"ok":true,…}` | Zeile `FEHLER n/5 …` wörtlich melden, anhalten |
 | 6 | Starter ausführen: die Zeile `Start: …` aus Schritt 5 nennt den Pfad (`start.command` oder `start.bat`) | Browser öffnet `http://127.0.0.1:4780`, oben steht die Betriebsart | Serverfenster lesen; ist Port 4780 belegt, mit `PORT=4781` starten |
 
-Schritt 5 dauert beim ersten Mal einige Minuten (Bibliotheken laden, bauen). Er startet die Werkbank nur kurz auf dem Prüfport 4789 und beendet sie wieder. Ist dieser Port belegt: `WERKBANK_PRUEFPORT=4799` setzen und wiederholen.
+Schritt 5 dauert beim ersten Mal einige Minuten (Bibliotheken laden, bauen). Er startet PAVO nur kurz auf dem Prüfport 4789 und beendet sie wieder. Ist dieser Port belegt: `PAVO_PRUEFPORT=4799` setzen und wiederholen.
 
 ## Ergebnis lesen
 
@@ -50,11 +50,11 @@ ERGEBNIS {"ok":true,"version":"0.9.4","ort":"<Installationsordner>","modus":"ent
 
 ## Nach `--home`: Übergabe an den Nutzer
 
-Das Skript legt `~/.bpmn-werkbank/werkbank.config.json` (Windows: `%USERPROFILE%\.bpmn-werkbank\`) mit der Vorgabe für ein lokales Modell über Ollama an (`http://127.0.0.1:11434/v1`). Melde dem Nutzer:
+Das Skript legt `~/.pavo/pavo.config.json` (Windows: `%USERPROFILE%\.pavo\`) mit der Vorgabe für ein lokales Modell über Ollama an (`http://127.0.0.1:11434/v1`). Melde dem Nutzer:
 
 - den Pfad der Datei,
 - dass er dort im Abschnitt `modell` Adresse, Modellname und bei OpenRouter den Schlüssel selbst einträgt,
-- dass danach ein Neustart der Werkbank nötig ist.
+- dass danach ein Neustart von PAVO nötig ist.
 
 Trage diese Werte nicht selbst ein.
 

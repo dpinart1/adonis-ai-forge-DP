@@ -1,4 +1,4 @@
-"""Ausweichserver der BPMN-Werkbank fuer Rechner ohne Node.js.
+"""Ausweichserver PAVO fuer Rechner ohne Node.js.
 
 Liefert dasselbe gebaute Paket aus dist/ aus wie server.mjs. Nur Standardbibliothek,
 kein pip, keine virtuelle Umgebung. Bindet ausschliesslich an 127.0.0.1.
@@ -59,7 +59,7 @@ def main() -> int:
     except OSError:
         print(f"Port {port} ist belegt. Anderen Port waehlen: PORT=4781", file=sys.stderr)
         return 1
-    print(f"BPMN-Werkbank laeuft: http://127.0.0.1:{port}  (Beenden mit Strg+C)", flush=True)
+    print(f"PAVO laeuft: http://127.0.0.1:{port}  (Beenden mit Strg+C)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

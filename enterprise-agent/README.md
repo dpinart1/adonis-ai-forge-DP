@@ -1,6 +1,6 @@
 # Prozessanalyst: deklarativer Agent für Microsoft 365 Copilot
 
-Der Agent ist die Enterprise-Seite der BPMN-Werkbank. Er führt das Gespräch und liefert Dateien; die Werkbank (`../app/`) macht daraus Diagramm, Soll-Prozess und Report und braucht dafür kein Sprachmodell.
+Der Agent ist die Enterprise-Seite PAVO. Er führt das Gespräch und liefert Dateien; PAVO (`../app/`) macht daraus Diagramm, Soll-Prozess und Report und braucht dafür kein Sprachmodell.
 
 ## Was der Agent kann
 
@@ -8,10 +8,10 @@ Der Agent ist die Enterprise-Seite der BPMN-Werkbank. Er führt das Gespräch un
 |---|---|---|---|
 | Prozess erzählen | Nutzer beschreibt oder diktiert den Ablauf | `prozess-aufnehmen` | `<prozess>.md` |
 | Unterlagen auswerten | hochgeladene Dateien oder Dateien im freigegebenen Ordner | `unterlagen-auswerten` | `<prozess>.md` |
-| Prozess analysieren | Prozess-JSON aus der Werkbank (auch aus einem ARIS-Export zurückgelesen) | `prozess-analysieren` | `<prozess>_analyse.md` |
+| Prozess analysieren | Prozess-JSON aus PAVO (auch aus einem ARIS-Export zurückgelesen) | `prozess-analysieren` | `<prozess>_analyse.md` |
 | Ergebnis ändern | „Da stimmt etwas nicht“ | – | korrigierte Datei |
 
-Jedes Ergebnis geht durch den Skill `ergebnis-ausgeben`: Format lesen, schreiben, mit `scripts/pruefe.mjs` prüfen, korrigieren, als Datei bereitstellen. Das Prüfskript ist dieselbe Prüfung, die auch die Werkbank ausführt.
+Jedes Ergebnis geht durch den Skill `ergebnis-ausgeben`: Format lesen, schreiben, mit `scripts/pruefe.mjs` prüfen, korrigieren, als Datei bereitstellen. Das Prüfskript ist dieselbe Prüfung, die auch PAVO ausführt.
 
 ## Methodik in den Skills
 
@@ -25,7 +25,7 @@ Die Anweisungen des Agenten (`anweisungen.md`, 6.558 von 8.000 erlaubten Zeichen
 ## Was der Agent nicht kann
 
 - **Nicht in den Ordner schreiben.** OneDrive und SharePoint sind für den Agenten eine Wissensquelle zum Lesen. Ergebnisse lädt der Nutzer herunter und legt sie selbst ab. Liegt eine Datei danach im freigegebenen Ordner, kann der Agent sie in einer späteren Unterhaltung wieder lesen.
-- **Kein Diagramm, kein BPMN-XML.** Das macht die Werkbank.
+- **Kein Diagramm, kein BPMN-XML.** Das macht PAVO.
 - **Keine Messwerte.** Zeiten, Mengen und Kosten kommen vom Nutzer oder bleiben offene Fragen.
 
 ## Bauen
@@ -73,7 +73,7 @@ Kopiere `einstellungen.beispiel.json` nach `einstellungen.json` (bleibt außerha
 
 ## Prüffälle für den ersten Test im Mandanten
 
-1. **Erzählen:** „Ich möchte unseren Urlaubsantrag aufnehmen.“ Erwartet: eine Frage je Nachricht, Rückspiegelung vor der Ausgabe, Datei `urlaubsantrag.md`, die sich in der Werkbank ohne Fehler öffnet.
+1. **Erzählen:** „Ich möchte unseren Urlaubsantrag aufnehmen.“ Erwartet: eine Frage je Nachricht, Rückspiegelung vor der Ausgabe, Datei `urlaubsantrag.md`, die sich in PAVO ohne Fehler öffnet.
 2. **Unterlagen:** eine Arbeitsanweisung hochladen. Erwartet: Tabelle der Unterlagen, Zusammenfassung, höchstens fünf nummerierte Fragen mit Fundstelle.
 3. **Analyse:** `app/tests/faelle/wohngeld_beantragen.md` hochladen und „Analysiere den Prozess“ schreiben. Erwartet: „Analyse abgeschlossen.“ mit Bewertung und Befunden, keine Lösungsvorschläge vor der Antwort des Nutzers, am Ende `wohngeld_beantragen_analyse.md`. Zum Vergleich liegt das Ergebnis eines Probelaufs unter `app/tests/faelle/wohngeld_beantragen_analyse.md`.
 

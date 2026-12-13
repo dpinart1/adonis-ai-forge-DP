@@ -1,6 +1,6 @@
 ---
-name: BPMN_Werkbank
-description: 'Prozessanalyse fuer die BPMN-Werkbank: beschreibt einen Prozess und gibt ihn als Markdown mit eingebettetem Prozess-JSON aus. Die App app/ erzeugt daraus das BPMN-2.0-Modell.'
+name: PAVO
+description: 'Prozessanalyse fuer PAVO: beschreibt einen Prozess und gibt ihn als Markdown mit eingebettetem Prozess-JSON aus. Die App app/ erzeugt daraus das BPMN-2.0-Modell.'
 tools: ['read', 'edit', 'search']
 ---
 ## System Instructions

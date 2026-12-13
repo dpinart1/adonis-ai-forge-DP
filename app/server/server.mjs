@@ -1,7 +1,7 @@
-// Lokaler Server der BPMN-Werkbank. Keine Abhaengigkeiten.
+// Lokaler Server von PAVO. Keine Abhaengigkeiten.
 // - liefert das gebaute Paket aus dist/ aus, ausschliesslich an 127.0.0.1
 // - lokale Schnittstelle /api/pruefen, /api/bpmn, /api/steckbrief (beide Betriebsarten, verlaesst den Rechner nie)
-// - nur in der Betriebsart "home" (werkbank.config.json): Sprachmodell (/api/chat, /api/modelle) und n8n (/api/n8n)
+// - nur in der Betriebsart "home" (pavo.config.json): Sprachmodell (/api/chat, /api/modelle) und n8n (/api/n8n)
 // Der Browser spricht immer nur mit diesem Server; Schluessel bleiben in der Konfigurationsdatei.
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -26,7 +26,7 @@ export const KOPFZEILEN = {
 };
 const GRENZE = 2 * 1024 * 1024;
 /** Laengste Wartezeit auf einen Flow. Power Automate beantwortet eine wartende Anfrage hoechstens 120 Sekunden lang. */
-const FLOW_ZEIT = (() => { const z = Number(process.env.WERKBANK_FLOW_ZEIT || 130000); return Number.isFinite(z) && z > 0 ? z : 130000; })();
+const FLOW_ZEIT = (() => { const z = Number(process.env.PAVO_FLOW_ZEIT || process.env.WERKBANK_FLOW_ZEIT || 130000); return Number.isFinite(z) && z > 0 ? z : 130000; })();
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
 export const istLokal = (hostname) => hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
@@ -40,15 +40,19 @@ function adresse(wert, was, fehler) {
 }
 
 /** Ablage der Konfiguration im Benutzerordner: ueberlebt ein Update und liegt nie im Paket. */
-export const KONFIG_BENUTZER = join(homedir(), '.bpmn-werkbank', 'werkbank.config.json');
+export const KONFIG_BENUTZER = join(homedir(), '.pavo', 'pavo.config.json');
 /** Rechnername ohne Domaenenteil, klein geschrieben. */
 export const rechnerName = (name = hostname()) => String(name).trim().toLowerCase().split('.')[0];
 /** Fruehere Ablage neben den Startdateien. Sie wird noch gelesen, wenn es keine Datei im Benutzerordner gibt. */
-export const KONFIG_PROGRAMM = join(APP, 'werkbank.config.json');
-const konfigPfad = () => process.env.WERKBANK_CONFIG
-  ?? [KONFIG_BENUTZER, KONFIG_PROGRAMM].find((p) => existsSync(p)) ?? KONFIG_BENUTZER;
+export const KONFIG_PROGRAMM = join(APP, 'pavo.config.json');
+/** Ablagen aus der Zeit vor der Umbenennung in PAVO (bis 0.9.4 "BPMN-Werkbank"). Sie werden weiter gelesen, damit ein
+ *  Update nichts abschaltet; einrichten.mjs und die Installation ziehen sie nach KONFIG_BENUTZER um. */
+export const KONFIG_ALT = [join(homedir(), '.bpmn-werkbank', 'werkbank.config.json'), KONFIG_PROGRAMM, join(APP, 'werkbank.config.json')];
+export const konfigUmgebung = () => process.env.PAVO_CONFIG ?? process.env.WERKBANK_CONFIG;
+const konfigPfad = () => konfigUmgebung()
+  ?? [KONFIG_BENUTZER, ...KONFIG_ALT].find((p) => existsSync(p)) ?? KONFIG_BENUTZER;
 
-/** Liest werkbank.config.json. Die Betriebsart home gilt nur, wenn die Datei "modus": "home" traegt UND fuer genau
+/** Liest pavo.config.json. Die Betriebsart home gilt nur, wenn die Datei "modus": "home" traegt UND fuer genau
  *  diesen Rechner ausgestellt ist ("rechner"). In jedem anderen Fall: enterprise, ohne jede Aussenverbindung.
  *  Eine auf einen anderen Rechner kopierte Konfiguration schaltet dort also nichts frei. */
 export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
@@ -58,7 +62,7 @@ export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
     try { roh = JSON.parse(readFileSync(pfad, 'utf8').replace(/^﻿/, '')); } catch (f) {
       // Die Meldung des Parsers kann Dateiinhalt zitieren (auch Teile des Schluessels) und geht deshalb nie an den Browser.
       const stelle = /position (\d+)/.exec(String(f?.message))?.[1];
-      fehler.push(`werkbank.config.json ist kein gueltiges JSON${stelle ? ` (Zeichen ${stelle})` : ''}`);
+      fehler.push(`pavo.config.json ist kein gueltiges JSON${stelle ? ` (Zeichen ${stelle})` : ''}`);
     }
   }
   // "home": eigenes Sprachmodell (lokal oder OpenRouter). "flow": Enterprise mit Firmen-KI ueber einen Power-Automate-Flow.
@@ -83,7 +87,7 @@ export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
   const u = adresse(m.adresse, 'modell.adresse', fehler);
   if (u) k.modell = {
     art: 'openai', adresse: u.href.replace(/\/+$/, ''), host: u.host, extern: !istLokal(u.hostname), name: String(m.name ?? '').slice(0, 200),
-    schluessel: String(m.schluessel || process.env.WERKBANK_SCHLUESSEL || ''),
+    schluessel: String(m.schluessel || process.env.PAVO_SCHLUESSEL || process.env.WERKBANK_SCHLUESSEL || ''),
   };
   const w = adresse(roh.n8n?.webhook, 'n8n.webhook', fehler);
   if (w) k.n8n = { webhook: w.href, host: w.host, extern: !istLokal(w.hostname) };
@@ -193,7 +197,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
           // Umleitungen werden nicht verfolgt: Inhalte gehen nur an den eingetragenen Host.
           oben = await fetch(konfig.modell.adresse, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'manual', signal: abbruch.signal,
-            body: JSON.stringify({ quelle: 'bpmn-werkbank', version: VERSION, anweisung: system, gespraech, frage: rest.at(-1)?.content ?? '', nachrichten: rest }),
+            body: JSON.stringify({ quelle: 'pavo', version: VERSION, anweisung: system, gespraech, frage: rest.at(-1)?.content ?? '', nachrichten: rest }),
           });
           text = await oben.text();
         } catch (f) { return json(502, { fehler: abgelaufen ? 'flow_zeit' : 'nicht_erreichbar', text: String(f?.cause?.code ?? '') }); } finally { clearTimeout(uhr); }
@@ -256,7 +260,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
       try {
         const oben = await fetch(konfig.n8n.webhook, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(15000),
-          body: JSON.stringify({ quelle: 'bpmn-werkbank', version: VERSION, art: String(daten?.art ?? ''), name: String(daten?.name ?? ''), inhalt: daten?.inhalt ?? null }),
+          body: JSON.stringify({ quelle: 'pavo', version: VERSION, art: String(daten?.art ?? ''), name: String(daten?.name ?? ''), inhalt: daten?.inhalt ?? null }),
         });
         return json(oben.ok ? 200 : 502, { ok: oben.ok, status: oben.status });
       } catch (f) { return json(502, { fehler: 'nicht_erreichbar', text: String(f?.cause?.code ?? f?.name ?? '') }); }
@@ -285,9 +289,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     () => {
       const aussen = [konfig.modell?.extern ? konfig.modell.host : '', konfig.n8n?.extern ? konfig.n8n.host : ''].filter(Boolean);
       console.log(`Betriebsart: ${konfig.modus}${konfig.modell ? `, Sprachmodell ${konfig.modell.name || '(Auswahl in der App)'} ueber ${konfig.modell.host}` : ''}`);
-      if (konfig.modus !== 'enterprise' && !konfig.modell) console.log('Kein Sprachmodell eingerichtet: die Werkbank arbeitet ohne Verbindung nach aussen.');
+      if (konfig.modus !== 'enterprise' && !konfig.modell) console.log('Kein Sprachmodell eingerichtet: PAVO arbeitet ohne Verbindung nach aussen.');
       if (aussen.length) console.log(`ACHTUNG: Prozessinhalte verlassen diesen Rechner in Richtung ${aussen.join(', ')}.`);
-      console.log(`BPMN-Werkbank laeuft: http://127.0.0.1:${port}  (Beenden mit Strg+C)`);
+      console.log(`PAVO laeuft: http://127.0.0.1:${port}  (Beenden mit Strg+C)`);
     },
     (f) => { console.error(f.code === 'EADDRINUSE' ? `Port ${port} ist belegt. Anderen Port waehlen: PORT=4781` : String(f)); process.exit(1); },
   );

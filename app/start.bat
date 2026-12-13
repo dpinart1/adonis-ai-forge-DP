@@ -1,10 +1,10 @@
 @echo off
-REM BPMN-Werkbank starten (Windows). Doppelklick genuegt.
+REM PAVO starten (Windows). Doppelklick genuegt.
 REM Nimmt Node.js, sonst Python. Es wird nichts am System veraendert.
 setlocal
 cd /d "%~dp0"
 if "%PORT%"=="" set PORT=4780
-title BPMN-Werkbank
+title PAVO
 
 if exist "dist\index.html" goto start
 where npm >nul 2>&1

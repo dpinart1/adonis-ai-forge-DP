@@ -1,5 +1,5 @@
 // Assistent (nur Betriebsart home): fuehrt das Gespraech mit denselben Anweisungen, Skills und Formaten wie der
-// Copilot-Agent "Prozessanalyst". Jede Ausgabe mit JSON-Block wird von der Werkbank geprueft; besteht sie nicht,
+// Copilot-Agent "Prozessanalyst". Jede Ausgabe mit JSON-Block wird von PAVO geprueft; besteht sie nicht,
 // geht die Fehlerliste zurueck an das Modell (hoechstens zwei Korrekturrunden). Ein gueltiges Ergebnis landet im Modell.
 import anweisungen from '../../enterprise-agent/anweisungen.md?raw';
 import skillAufnehmen from '../../enterprise-agent/skills/prozess-aufnehmen/SKILL.md?raw';
@@ -50,7 +50,7 @@ const WEG_AGENT: Record<Weg, string> = {
   aufnehmen: 'Weg A (Prozess im Gespräch aufnehmen)', unterlagen: 'Weg B (Unterlagen auswerten)',
   analysieren: 'Weg C (Prozess analysieren)', aendern: 'Weg D (Ergebnis ändern)',
 };
-/** Kopierweg: fertiger Auftrag fuer den Copilot-Agenten "Prozessanalyst". Die Werkbank sendet nichts; der Nutzer uebertraegt den Text selbst. */
+/** Kopierweg: fertiger Auftrag fuer den Copilot-Agenten "Prozessanalyst". PAVO sendet nichts; der Nutzer uebertraegt den Text selbst. */
 export function copilotAuftrag(weg: Weg, wunsch: string, prozess: Prozess | null): string {
   const mitProzess = (weg === 'analysieren' || weg === 'aendern') && prozess;
   return [
@@ -58,12 +58,12 @@ export function copilotAuftrag(weg: Weg, wunsch: string, prozess: Prozess | null
     ...(wunsch.trim() ? [`${weg === 'aendern' ? 'ÄNDERUNG' : 'ANLIEGEN'}:\n${wunsch.trim()}`] : []),
     ...(mitProzess ? [`GELADENER PROZESS (prozess-json/1):\n\`\`\`json\n${JSON.stringify(alsRoh(prozess))}\n\`\`\``] : []),
     ...(weg === 'aendern' ? ['Ändere nur die genannten Stellen. Behalte alle übrigen ids und Texte unverändert.'] : []),
-    `Gib das Ergebnis am Ende mit dem Skill ergebnis-ausgeben als vollständige Datei aus: Markdown mit genau einem json-Block (${weg === 'analysieren' ? 'analyse-json/1' : 'prozess-json/1'}). Ich füge sie in die BPMN-Werkbank ein, die sie prüft.`,
+    `Gib das Ergebnis am Ende mit dem Skill ergebnis-ausgeben als vollständige Datei aus: Markdown mit genau einem json-Block (${weg === 'analysieren' ? 'analyse-json/1' : 'prozess-json/1'}). Ich füge sie in PAVO ein, die sie prüft.`,
   ].join('\n\n');
 }
 /** Rueckmeldung an Modell oder Agent, wenn eine Ausgabe die Pruefung nicht besteht. */
 export const pruefAuftrag = (zeilen: string[]): string =>
-  `PRÜFUNG: Die Ausgabe besteht die Prüfung der Werkbank nicht.\n${zeilen.map((z) => `- ${z}`).join('\n')}\nGib das vollständige Ergebnis korrigiert erneut aus.`;
+  `PRÜFUNG: Die Ausgabe besteht die Prüfung von PAVO nicht.\n${zeilen.map((z) => `- ${z}`).join('\n')}\nGib das vollständige Ergebnis korrigiert erneut aus.`;
 
 export type Urteil = { art: 'nichts' } | { art: 'ok'; was: 'prozess' | 'analyse'; name: string } | { art: 'fehler'; befunde: Befund[] };
 /** Prueft eine Antwort des Modells. Text ohne JSON-Block ist Gespraech und kein Ergebnis. */
@@ -116,7 +116,7 @@ interface Nachricht {
 }
 export interface AssistentUmfeld {
   status(): Status; prozess(): Prozess | null; befundText(b: Befund): string;
-  /** Uebernimmt ein geprueftes Ergebnis (Markdown mit JSON-Block) in die Werkbank. */
+  /** Uebernimmt ein geprueftes Ergebnis (Markdown mit JSON-Block) in PAVO. */
   uebernimm(name: string, markdown: string): Promise<boolean>;
   speichere(name: string, markdown: string): void; zurSeite(seite: string): void;
 }

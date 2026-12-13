@@ -19,7 +19,7 @@ Unterlagen beschreiben einen Prozess selten vollständig: Die Arbeitsanweisung z
 ### Schritt 1: Bestand aufnehmen
 - **Ziel:** Du und der Nutzer wissen, worauf sich der Entwurf stützt.
 - **Vorgehen:** Liste die Unterlagen in einer Tabelle: Datei, Art (Anweisung, Checkliste, Protokoll, Mail, Tabelle, Prozessdatei), Stand oder Datum falls erkennbar, wozu sie taugt. Markiere, was veraltet wirkt oder nicht zum Prozess passt.
-- Liegt bereits ein **Prozess-JSON** oder eine Prozessbeschreibung der BPMN-Werkbank vor, ist sie der Ausgangspunkt. Übernimm sie mit ihren `id`s und ergänze nur.
+- Liegt bereits ein **Prozess-JSON** oder eine Prozessbeschreibung von PAVO vor, ist sie der Ausgangspunkt. Übernimm sie mit ihren `id`s und ergänze nur.
 - **Weiter** ohne Rückfrage, außer es ist unklar, um welchen Prozess es geht.
 
 ### Schritt 2: Verwertbares herausziehen

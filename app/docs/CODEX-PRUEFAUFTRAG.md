@@ -18,7 +18,7 @@ Prüfe die Anwendung im Ordner `app/` und den Agenten in `enterprise-agent/`. Ä
 
 Die App gibt fünf Zusagen. Versuche jede zu brechen und belege jeden Befund mit Datei, Zeile und einem Aufruf, der ihn zeigt:
 
-1. Ohne `werkbank.config.json` mit `"modus": "home"` baut weder Server noch Browser eine Verbindung nach außen auf (`server/server.mjs`, `server/server.py`, CSP, gebautes Paket in `dist/`).
+1. Ohne `pavo.config.json` mit `"modus": "home"` baut weder Server noch Browser eine Verbindung nach außen auf (`server/server.mjs`, `server/server.py`, CSP, gebautes Paket in `dist/`).
 2. Der Schlüssel des Sprachmodells erreicht nie den Browser: nicht über `/api/status`, Fehlertexte, Protokolle im Browser oder das gebaute Paket.
 3. Eine fremde Webseite kann die lokale Schnittstelle nicht benutzen (Host-Kopf, `Origin`, `Sec-Fetch-Site`, Inhaltstyp; DNS-Rebinding, Formulare, `no-cors`).
 4. Inhalte aus Dateien, Unterlagen und Modellantworten werden nie als HTML oder Skript ausgeführt: in der App, im HTML-Report, im SVG-Export und im Steckbrief (`src/assistent.ts`, `src/analyse.ts`, `src/steckbrief.ts`, `src/tafel.ts`).

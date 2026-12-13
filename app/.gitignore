@@ -3,5 +3,6 @@ dist/
 *.log
 tests/ausgabe/
 server/kern.mjs
+pavo.config.json
 werkbank.config.json
 paket/
