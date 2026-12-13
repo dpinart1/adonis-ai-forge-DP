@@ -187,7 +187,8 @@
     "regel_ohne_zweck": "Dem Prozess fehlt die Zusammenfassung mit Zweck, Auslöser und Ergebnis.",
     "analyse_ohne_prozess": "Für eine Analyse muss zuerst der Prozess geladen sein.",
     "regel_parallel_wartet": "In „{pool}“ stehen {fuehrt} parallele Zusammenführungen nur {teilt} Teilungen gegenüber. Eine Zusammenführung wartet auf alle eingehenden Wege; kommt einer nie an, bleibt der Ablauf dort stehen.",
-    "json_offen": "Der JSON-Block ist nicht abgeschlossen: Die Ausgabe wurde vorzeitig abgebrochen."
+    "json_offen": "Der JSON-Block ist nicht abgeschlossen: Die Ausgabe wurde vorzeitig abgebrochen.",
+    "bpmn_gateway_vereinfacht": "{anzahl} Gateways des Modells sind inklusiv, ereignisbasiert oder komplex. Das Prozess-JSON kennt nur Entweder-oder und Parallel: Im Bild stehen sie noch richtig, bei der ersten Änderung werden sie zu Entweder-oder-Entscheidungen, und die Ablauflogik ändert sich."
   },
   "bearbeiten": {
     "titel": "Bearbeiten",
@@ -273,7 +274,8 @@
     "kennzahl": "Kennzahl",
     "aenderung": "Änderung",
     "beispiel": "Beispielanalyse laden",
-    "mit_assistent": "Mit dem Assistenten analysieren"
+    "mit_assistent": "Mit dem Assistenten analysieren",
+    "veraltet": "Der Prozess wurde nach dieser Analyse geändert. Bewertung, Befunde und Soll-Prozess beziehen sich auf den früheren Stand; Report und Versand an n8n sind gesperrt, bis der Prozess wieder dem analysierten Stand entspricht (Rückgängig) oder eine neue Analyse geladen ist."
   },
   "report": {
     "titel": "Prozessanalyse: {prozess}",

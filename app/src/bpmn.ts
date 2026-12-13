@@ -5,7 +5,9 @@ import { FORMAT, type Typ } from './prozess';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface Verweis { art: 'schritt' | 'lane' | 'pool'; id: string }
-export interface Uebernahme { roh: unknown; ids: Map<string, Verweis>; ausgelassen: number }
+export interface Uebernahme { roh: unknown; ids: Map<string, Verweis>; ausgelassen: number;
+  /** Inklusive, ereignisbasierte und komplexe Gateways: das Prozess-JSON kennt nur Entweder-oder und Parallel. */
+  gateways: number }
 
 const AUFGABEN = ['Task', 'UserTask', 'ServiceTask', 'ManualTask', 'SendTask', 'ReceiveTask', 'ScriptTask', 'BusinessRuleTask', 'SubProcess', 'CallActivity', 'Transaction', 'AdHocSubProcess'];
 const TYP: Record<string, Typ> = {
@@ -15,6 +17,7 @@ const TYP: Record<string, Typ> = {
   ExclusiveGateway: 'entscheidung', InclusiveGateway: 'entscheidung', EventBasedGateway: 'entscheidung', ComplexGateway: 'entscheidung',
   ParallelGateway: 'parallel',
 };
+const ANDERE_GATEWAYS = ['InclusiveGateway', 'EventBasedGateway', 'ComplexGateway'];
 const kurz = (el: any): string => String(el?.$type ?? '').replace(/^bpmn:/, '');
 const doku = (el: any): string => (el?.documentation ?? []).map((d: any) => String(d.text ?? '').trim()).filter(Boolean).join('\n\n');
 
@@ -42,7 +45,7 @@ export async function ausBpmn(xml: string, ersatzName: string): Promise<Uebernah
     : prozesse.map((p) => ({ id: `${p.id}_pool`, name: p.name, prozess: p }));
 
   // Was der Leser nicht versteht (zum Beispiel unzulaessige IDs), fehlt im Ergebnis und zaehlt als ausgelassen
-  let ausgelassen = warnings.length;
+  let ausgelassen = warnings.length, gateways = 0;
   const pools: any[] = [];
   const schritte: any[] = [];
   const kanten: { von: string; zu: string; name: string }[] = [];
@@ -73,6 +76,7 @@ export async function ausBpmn(xml: string, ersatzName: string): Promise<Uebernah
       if (t === 'SequenceFlow') { kanten.push({ von: el.sourceRef?.id, zu: el.targetRef?.id, name: el.name ?? '' }); continue; }
       const typ = TYP[t];
       if (!typ) { ausgelassen++; continue; }
+      if (ANDERE_GATEWAYS.includes(t)) gateways++;
       const id = neu(el.id, 'schritt', 's_');
       ausgelassen += (el.flowElements ?? []).length; // Inhalt eines Teilprozesses
       schritte.push({ id, typ, name: el.name ?? '', lane: laneVon.get(el.id) ?? lanes[0]?.id ?? poolId, beschreibung: doku(el), weiter: [] });
@@ -102,5 +106,5 @@ export async function ausBpmn(xml: string, ersatzName: string): Promise<Uebernah
   }
 
   const name = kollab?.name || (prozesse.length === 1 ? prozesse[0].name : '') || ersatzName;
-  return { roh: { format: FORMAT, name, zusammenfassung: doku(kollab), pools, schritte, nachrichten }, ids, ausgelassen };
+  return { roh: { format: FORMAT, name, zusammenfassung: doku(kollab), pools, schritte, nachrichten }, ids, ausgelassen, gateways };
 }

@@ -187,7 +187,8 @@
     "regel_ohne_zweck": "The process lacks the summary with purpose, trigger and result.",
     "analyse_ohne_prozess": "An analysis needs the process to be loaded first.",
     "regel_parallel_wartet": "In “{pool}” there are {fuehrt} parallel joins but only {teilt} splits. A join waits for every incoming path; if one never arrives, the flow stops there.",
-    "json_offen": "The JSON block is not closed: the output was cut off early."
+    "json_offen": "The JSON block is not closed: the output was cut off early.",
+    "bpmn_gateway_vereinfacht": "{anzahl} gateways of the model are inclusive, event-based or complex. The process JSON only knows exclusive and parallel: they are still shown correctly, but with the first change they become exclusive decisions and the flow logic changes."
   },
   "bearbeiten": {
     "titel": "Edit",
@@ -273,7 +274,8 @@
     "kennzahl": "Key figure",
     "aenderung": "Change",
     "beispiel": "Load example analysis",
-    "mit_assistent": "Analyse with the assistant"
+    "mit_assistent": "Analyse with the assistant",
+    "veraltet": "The process was changed after this analysis. Rating, findings and target process refer to the earlier state; report and sending to n8n are locked until the process matches the analysed state again (undo) or a new analysis is loaded."
   },
   "report": {
     "titel": "Process analysis: {prozess}",

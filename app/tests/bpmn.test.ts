@@ -64,6 +64,12 @@ describe('BPMN zuruecklesen', () => {
     expect(u.ausgelassen).toBe(3); // zwei Schritte im Teilprozess, ein Datenobjekt
   });
 
+  test('zaehlt Gateways, deren Bedeutung das Prozess-JSON nicht kennt', async () => {
+    const mit = await ausBpmn(readFileSync('../Create_BPMN/ADONIS_KOI_Wohngeld_online_beantragen.bpmn', 'utf8'), 'x');
+    expect(mit.gateways).toBe(1);
+    const ohne = await ausBpmn(erzeuge(beispiel()), 'x');
+    expect(ohne.gateways).toBe(0);
+  });
   test('nicht lesbare Teile zaehlen als ausgelassen', async () => {
     const xml = '<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d" targetNamespace="x"><process id="1-p"><startEvent id="a"/></process></definitions>';
     const u = await ausBpmn(xml, 'x');

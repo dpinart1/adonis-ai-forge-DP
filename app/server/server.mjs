@@ -165,7 +165,32 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
         return json(502, { fehler: 'modell', status: oben.status });
       }
       antwort.writeHead(200, { ...KOPFZEILEN, 'Content-Type': 'text/event-stream; charset=utf-8' });
-      try { for await (const teil of oben.body) if (!antwort.write(teil)) await once(antwort, 'drain', { signal: abbruch.signal }); } catch { /* Abbruch durch den Nutzer oder das Modell */ }
+      // Zeile fuer Zeile: ein Fehlerereignis des Anbieters kann den Schluessel wiederholen. Sein Text bleibt auf der
+      // Konsole dieses Rechners; der Browser bekommt nur eine Kennung aus einem festen Zeichenvorrat.
+      const dekoder = new TextDecoder();
+      let rest = '';
+      const gib = async (zeile) => {
+        let aus = zeile;
+        const daten = /^data:\s*(\{.*)$/.exec(zeile)?.[1];
+        if (daten) {
+          let ereignis = null;
+          try { ereignis = JSON.parse(daten); } catch { /* keine vollstaendige JSON-Zeile */ }
+          if (ereignis?.error) {
+            console.error(`Sprachmodell meldet im Antwortstrom: ${schwaerze(JSON.stringify(ereignis.error).slice(0, 300))}`);
+            const kennung = [ereignis.error.code, ereignis.error.type].map(String).find((k) => /^[A-Za-z0-9_]{1,40}$/.test(k)) ?? 'anbieterfehler';
+            aus = `data: ${JSON.stringify({ error: { message: kennung } })}`;
+          }
+        }
+        if (!antwort.write(`${schwaerze(aus)}\n`)) await once(antwort, 'drain', { signal: abbruch.signal });
+      };
+      try {
+        for await (const teil of oben.body) {
+          const zeilen = (rest + dekoder.decode(teil, { stream: true })).split('\n');
+          rest = zeilen.pop();
+          for (const zeile of zeilen) await gib(zeile);
+        }
+        if (rest) await gib(rest);
+      } catch { /* Abbruch durch den Nutzer oder das Modell */ }
       return antwort.end();
     }
 

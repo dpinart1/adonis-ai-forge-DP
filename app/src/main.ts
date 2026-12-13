@@ -42,6 +42,10 @@ let analyseHinweise: Befund[] = [];
 let analyseFehler = '';
 // Die Analyse, wie sie geliefert wurde (analyse-json/1): so geht sie unveraendert an n8n.
 let analyseRoh: unknown = null;
+// Stand des Prozesses, auf den sich die Analyse bezieht. Weicht der Prozess davon ab, gilt die Analyse als veraltet:
+// sie bleibt lesbar, geht aber weder in den Report noch an n8n.
+let analyseStand = '';
+const analyseVeraltet = (): boolean => !!analyse && !!prozess && JSON.stringify(alsRoh(prozess)) !== analyseStand;
 let sicht: 'ist' | 'soll' = 'ist';
 // Betriebsart und Verbindungen meldet der Server; ohne Antwort gilt enterprise ohne Sprachmodell.
 let status: Status = OHNE;
@@ -137,7 +141,7 @@ function knoepfe(): void {
   nach<HTMLButtonElement>('export').disabled = !xml;
   nach<HTMLButtonElement>('export-json').disabled = !prozess;
   nach<HTMLButtonElement>('rueckgaengig').disabled = verlauf.length === 0 || sicht === 'soll';
-  nach<HTMLButtonElement>('report').disabled = !analyse;
+  nach<HTMLButtonElement>('report').disabled = !analyse || analyseVeraltet();
   nach<HTMLInputElement>('suche').disabled = !xml;
   zeichneRahmen();
 }
@@ -189,7 +193,8 @@ async function ladeInhalt(name: string, text: string, wechsle = true, alsAenderu
         const geprueft = pruefeProzess(u.roh);
         if (geprueft.prozess) {
           neuerProzess = geprueft.prozess; neueIds = u.ids;
-          neueHinweise = [...(u.ausgelassen ? [{ art: 'hinweis' as const, code: 'bpmn_vereinfacht', werte: { anzahl: String(u.ausgelassen) } }] : []), ...geprueft.befunde];
+          neueHinweise = [...(u.gateways ? [{ art: 'hinweis' as const, code: 'bpmn_gateway_vereinfacht', werte: { anzahl: String(u.gateways) } }] : []),
+            ...(u.ausgelassen ? [{ art: 'hinweis' as const, code: 'bpmn_vereinfacht', werte: { anzahl: String(u.ausgelassen) } }] : []), ...geprueft.befunde];
         } else neueHinweise = nurAnsicht(geprueft.befunde.filter((b) => b.art === 'fehler'));
       } catch { neueHinweise = nurAnsicht([]); }
     }
@@ -287,7 +292,7 @@ async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<
   if (!prozess) { analyseFehler = t('analyse.fehler_ohne_prozess', { name }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
   const geprueft = pruefeAnalyse(roh, prozess);
   if (!geprueft.analyse) { analyseFehler = t('analyse.fehler_datei', { name, grund: geprueft.befunde.map(befundText).join(' ') }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
-  analyseRoh = roh; analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
+  analyseRoh = roh; analyseStand = JSON.stringify(alsRoh(prozess)); analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
   await zeigeSicht('ist');
   zeichneAnalyse();
   zeigeSeite(wechsle ? 'analyse' : seite);
@@ -295,7 +300,7 @@ async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<
 }
 
 async function erstelleReport(): Promise<void> {
-  if (!prozess || !analyse) return;
+  if (!prozess || !analyse || analyseVeraltet()) return;
   const stil = druckStil();
   const f: Farben = { flaeche: stil['flaeche'], strich: stil['text'], text: stil['text'] };
   const inhalt = report({
@@ -315,6 +320,7 @@ function zeichneAnalyse(): void {
     teile.push(h('div', { class: 'kachel' }, h('h2', {}, t('analyse.leer_titel')), h('p', { class: 'gedaempft' }, t('analyse.leer_text'))));
     ziel.replaceChildren(...teile); return;
   }
+  if (analyseVeraltet()) teile.push(h('div', { class: 'kachel hinweise', id: 'analyse-veraltet' }, t('analyse.veraltet')));
   const p = prozess, a = analyse;
   const kIst = kennzahlen(p), kSoll = a?.soll ? kennzahlen(a.soll) : null;
   teile.push(h('h2', {}, t('analyse.kennzahlen')), h('p', { class: 'gedaempft klein' }, t('analyse.kennzahlen_hinweis')),
@@ -623,7 +629,7 @@ function zeichneVerbindungen(): void {
 }
 function zeichneN8nSeite(): void {
   const p = gezeigt();
-  zeichneN8n(nach('n8n-inhalt'), status, { name: p?.name ?? '', prozess: p ? () => alsRoh(p) : null, analyse: analyse && analyseRoh ? () => analyseRoh : null });
+  zeichneN8n(nach('n8n-inhalt'), status, { name: p?.name ?? '', prozess: p ? () => alsRoh(p) : null, analyse: analyse && analyseRoh && !analyseVeraltet() ? () => analyseRoh : null });
 }
 
 // ---------- Start ----------
@@ -678,7 +684,7 @@ function zeichneDaten(): void {
       zeile('ex-steckbrief', t('daten.steckbrief'), t('daten.steckbrief_text'), exportiereSteckbrief, !!p),
       zeile('ex-svg', t('daten.svg'), t('daten.svg_text'), () => void exportiereBild('svg'), !!xml),
       zeile('ex-png', t('daten.png'), t('daten.png_text'), () => void exportiereBild('png'), !!xml),
-      zeile('ex-report', t('daten.report'), t('daten.report_text'), () => void erstelleReport(), !!analyse)));
+      zeile('ex-report', t('daten.report'), t('daten.report_text'), () => void erstelleReport(), !!analyse && !analyseVeraltet())));
 }
 
 // ---------- Assistent ----------

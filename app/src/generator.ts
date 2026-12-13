@@ -105,7 +105,8 @@ export function erzeuge(p: Prozess): string {
     return true;
   };
 
-  // Kennungen
+  // Kennungen. Abgeleitete Kennungen (Diagramm, Ereignisdefinition) tragen einen Punkt: der ist in Schritt-IDs nicht erlaubt,
+  // ein Schritt "x_di" oder "x_nachricht" kann also nie mit ihnen zusammenfallen.
   const sid = (id: string) => `S_${id}`;
   const ein = new Map<string, string[]>(); const aus = new Map<string, string[]>();
   const fluesse: { id: string; von: Knoten; zu: Knoten; name: string; rueck: boolean }[] = [];
@@ -154,7 +155,7 @@ export function erzeuge(p: Prozess): string {
       if (doku) z.push(`      <bpmn:documentation>${esc(doku)}</bpmn:documentation>`);
       for (const f of ein.get(s.id) ?? []) z.push(`      <bpmn:incoming>${f}</bpmn:incoming>`);
       for (const f of aus.get(s.id) ?? []) z.push(`      <bpmn:outgoing>${f}</bpmn:outgoing>`);
-      if (nachricht) z.push(`      <bpmn:messageEventDefinition id="${sid(s.id)}_nachricht" />`);
+      if (nachricht) z.push(`      <bpmn:messageEventDefinition id="${sid(s.id)}.nachricht" />`);
       z.push(`    </bpmn:${tag}>`);
     }
     for (const f of fluesse.filter((x) => x.von.s.pool === pool.id)) {
@@ -176,16 +177,16 @@ export function erzeuge(p: Prozess): string {
     // aufeinanderfolgende gleiche Punkte entfernen
     const sauber = punkte.filter((q, i) => i === 0 || q.x !== punkte[i - 1].x || q.y !== punkte[i - 1].y);
     merkeSeite(a, sauber[0]); merkeSeite(b, sauber[sauber.length - 1]);
-    kanten.push(`      <bpmndi:BPMNEdge id="${id}_di" bpmnElement="${id}">`);
+    kanten.push(`      <bpmndi:BPMNEdge id="${id}.di" bpmnElement="${id}">`);
     for (const q of sauber) kanten.push(`        <di:waypoint x="${q.x}" y="${q.y}" />`);
     kanten.push('      </bpmndi:BPMNEdge>');
   };
   z.push('  <bpmndi:BPMNDiagram id="Diagramm_1">');
   z.push('    <bpmndi:BPMNPlane id="Ebene_1" bpmnElement="Kollaboration_1">');
   for (const pool of p.pools) {
-    z.push(`      <bpmndi:BPMNShape id="P_${pool.id}_di" bpmnElement="P_${pool.id}" isHorizontal="true">${grenzen(poolFeld.get(pool.id)!)}</bpmndi:BPMNShape>`);
+    z.push(`      <bpmndi:BPMNShape id="P_${pool.id}.di" bpmnElement="P_${pool.id}" isHorizontal="true">${grenzen(poolFeld.get(pool.id)!)}</bpmndi:BPMNShape>`);
     for (const lane of pool.lanes) {
-      if (!lane.implizit && laneFeld.has(lane.id)) z.push(`      <bpmndi:BPMNShape id="L_${lane.id}_di" bpmnElement="L_${lane.id}" isHorizontal="true">${grenzen(laneFeld.get(lane.id)!)}</bpmndi:BPMNShape>`);
+      if (!lane.implizit && laneFeld.has(lane.id)) z.push(`      <bpmndi:BPMNShape id="L_${lane.id}.di" bpmnElement="L_${lane.id}" isHorizontal="true">${grenzen(laneFeld.get(lane.id)!)}</bpmndi:BPMNShape>`);
     }
   }
   const istGateway = (k: Knoten) => k.s.typ === 'entscheidung' || k.s.typ === 'parallel';
@@ -221,7 +222,8 @@ export function erzeuge(p: Prozess): string {
     // Sendet und empfaengt ein Schritt zugleich, liegen die Linien nebeneinander statt uebereinander
     const versatz = (k: Knoten | undefined, sendend: boolean) =>
       k && k.s.typ === 'aufgabe' && sendet.has(k.s.id) && empfaengt.has(k.s.id) ? (sendend ? -20 : 20) : 0;
-    const xa = a ? a.cx + versatz(a, true) : b!.cx + versatz(b, false);
+    // Zwei zugeklappte Beteiligte: die Linie verbindet die Mitten der beiden Pools
+    const xa = a ? a.cx + versatz(a, true) : b ? b.cx + versatz(b, false) : Math.round(Math.max(pa.x, pb.x) + Math.min(pa.b, pb.b) / 2);
     const xb = b ? b.cx + versatz(b, false) : xa;
     const ya = a ? (runter ? a.y + a.h : a.y) : (runter ? pa.y + pa.h : pa.y);
     const yb = b ? (runter ? b.y : b.y + b.h) : (runter ? pb.y : pb.y + pb.h);
@@ -234,7 +236,7 @@ export function erzeuge(p: Prozess): string {
     const drueber = unten.has(k.s.id) && !oben.has(k.s.id);
     const etikett = k.s.typ !== 'aufgabe' && k.s.name
       ? `<bpmndi:BPMNLabel>${grenzen({ x: k.cx - 55, y: drueber ? k.y - 34 : k.y + k.h + 6, b: 110, h: 28 })}</bpmndi:BPMNLabel>` : '';
-    z.push(`      <bpmndi:BPMNShape id="${sid(k.s.id)}_di" bpmnElement="${sid(k.s.id)}"${marke}>${grenzen(k)}${etikett}</bpmndi:BPMNShape>`);
+    z.push(`      <bpmndi:BPMNShape id="${sid(k.s.id)}.di" bpmnElement="${sid(k.s.id)}"${marke}>${grenzen(k)}${etikett}</bpmndi:BPMNShape>`);
   }
   z.push(...kanten);
   z.push('    </bpmndi:BPMNPlane>');

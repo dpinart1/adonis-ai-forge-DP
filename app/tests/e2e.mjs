@@ -495,6 +495,21 @@ try {
   pruefe(await seite.isHidden('#analyse-assistent'), 'Assistent wird ohne Sprachmodell zur Analyse angeboten');
   await seite.click('.menue-punkt[data-seite="daten"]');
   pruefe(await seite.isEnabled('#ex-report'), 'Report wird mit Analyse nicht angeboten');
+  // Analyse und Prozess gehoeren zusammen: nach einer Aenderung am Prozess ist die Analyse veraltet, Report gesperrt; Rueckgaengig hebt das auf
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.locator('#leinwand .djs-shape[data-element-id="S_k_antrag"]').click({ force: true });
+  await seite.fill('#b-name', 'Antrag online ausfüllen');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('report').disabled);
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  pruefe(await seite.locator('#analyse-veraltet').count() === 1, 'Analyse wird nach einer Prozessaenderung nicht als veraltet gezeigt');
+  await seite.click('.menue-punkt[data-seite="daten"]');
+  pruefe(await seite.isDisabled('#ex-report'), 'Report bleibt mit veralteter Analyse moeglich');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction(() => !document.getElementById('report').disabled).catch(() => {});
+  await seite.click('.menue-punkt[data-seite="analyse"]');
+  pruefe(await seite.locator('#analyse-veraltet').count() === 0 && await seite.isEnabled('#report'), 'Rueckgaengig macht die Analyse nicht wieder gueltig');
   await seite.click('.menue-punkt[data-seite="start"]');
   await seite.screenshot({ path: join(ausgabe, `${art}-start.png`) });
   await seite.click('.menue-punkt[data-seite="modell"]');

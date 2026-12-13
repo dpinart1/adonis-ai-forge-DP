@@ -5,7 +5,7 @@ import type { Befund, Prozess } from './prozess';
 /** Regeln, deren Verletzung eine Nachbesserung verlangt; alle anderen sind Empfehlungen. */
 // Personenbezug und Namensdoppel bleiben Empfehlungen: beides laesst sich ohne Fachwissen nicht sicher von
 // einem Funktionspostfach oder einer gewollten Wiederholung unterscheiden.
-export const WARNUNGEN = new Set(['regel_platzhalter', 'regel_parallel_wartet', 'regel_zu_viele_wege', 'bedingung_fehlt', 'schritt_ohne_name']);
+export const WARNUNGEN = new Set(['regel_platzhalter', 'regel_parallel_wartet', 'regel_zu_viele_wege', 'bedingung_fehlt', 'schritt_ohne_name', 'bpmn_gateway_vereinfacht']);
 export type Qualitaet = 'bestanden' | 'hinweise' | 'nachbessern';
 export const qualitaet = (befunde: Befund[]): Qualitaet =>
   befunde.some((b) => WARNUNGEN.has(b.code)) ? 'nachbessern' : befunde.length ? 'hinweise' : 'bestanden';

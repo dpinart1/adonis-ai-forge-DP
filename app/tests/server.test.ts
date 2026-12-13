@@ -35,6 +35,12 @@ beforeAll(async () => {
       if (a.url === '/v1/models') { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ data: [{ id: 'qwen-test' }, { id: 'zwei' }] })); }
       if (a.url === '/v1/chat/completions') {
         if (JSON.parse(roh).model === 'kaputt') { r.writeHead(500); return r.end('Schluessel sk-geheim ungueltig'); }
+        if (JSON.parse(roh).model === 'stromfehler') {
+          // Fehler innerhalb einer Antwort mit Status 200, in zwei Netzstuecken mitten in der Zeile getrennt
+          r.writeHead(200, { 'Content-Type': 'text/event-stream' });
+          r.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Hal' } }] })}\n\ndata: {"error":{"message":"Invalid API key: sk-ge`);
+          return setTimeout(() => r.end('heim (Bearer anderer-wert)","code":"invalid_api_key"}}\n\n'), 50);
+        }
         r.writeHead(200, { 'Content-Type': 'text/event-stream' });
         for (const teil of ['Hal', 'lo']) r.write(`data: ${JSON.stringify({ choices: [{ delta: { content: teil } }] })}\n\n`);
         return r.end('data: [DONE]\n\n');
@@ -146,6 +152,14 @@ describe('Betriebsart home', () => {
     const roh = await r.text();
     expect(roh).not.toContain('sk-geheim'); expect(roh).not.toContain('ungueltig');
     expect(JSON.parse(roh)).toEqual({ fehler: 'modell', status: 500 });
+  });
+  it('ersetzt ein Fehlerereignis im Antwortstrom durch eine Kennung ohne Anbietertext', async () => {
+    const r = await post(H, '/api/chat', { nachrichten: [{ role: 'user', content: 'u' }], modell: 'stromfehler' });
+    expect(r.status).toBe(200);
+    const roh = await r.text();
+    expect(roh).toContain('"content":"Hal"');
+    expect(roh).not.toMatch(/sk-ge|geheim|Invalid API key|anderer-wert/);
+    expect(roh).toContain('data: {"error":{"message":"invalid_api_key"}}');
   });
   it('spricht das Modell auch lesend nicht im Auftrag einer fremden Seite an', async () => {
     const vorher = gesehen.length;
