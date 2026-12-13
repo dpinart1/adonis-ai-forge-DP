@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { homedir, hostname } from 'node:os';
 
 const APP = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const WURZEL = join(APP, 'dist');
@@ -36,8 +37,17 @@ function adresse(wert, was, fehler) {
   return u;
 }
 
-/** Liest werkbank.config.json. Ohne Datei oder ohne "modus": "home" gilt die Betriebsart enterprise ohne jede Aussenverbindung. */
-export function ladeKonfig(pfad = process.env.WERKBANK_CONFIG ?? join(APP, 'werkbank.config.json')) {
+/** Ablage der Konfiguration im Benutzerordner: ueberlebt ein Update und liegt nie im Paket. */
+export const KONFIG_BENUTZER = join(homedir(), '.bpmn-werkbank', 'werkbank.config.json');
+/** Rechnername ohne Domaenenteil, klein geschrieben. */
+export const rechnerName = (name = hostname()) => String(name).trim().toLowerCase().split('.')[0];
+const konfigPfad = () => process.env.WERKBANK_CONFIG
+  ?? [join(APP, 'werkbank.config.json'), KONFIG_BENUTZER].find((p) => existsSync(p)) ?? KONFIG_BENUTZER;
+
+/** Liest werkbank.config.json. Die Betriebsart home gilt nur, wenn die Datei "modus": "home" traegt UND fuer genau
+ *  diesen Rechner ausgestellt ist ("rechner"). In jedem anderen Fall: enterprise, ohne jede Aussenverbindung.
+ *  Eine auf einen anderen Rechner kopierte Konfiguration schaltet dort also nichts frei. */
+export function ladeKonfig(pfad = konfigPfad(), dieserRechner = rechnerName()) {
   const fehler = [];
   let roh = {};
   if (existsSync(pfad)) {
@@ -47,7 +57,12 @@ export function ladeKonfig(pfad = process.env.WERKBANK_CONFIG ?? join(APP, 'werk
       fehler.push(`werkbank.config.json ist kein gueltiges JSON${stelle ? ` (Zeichen ${stelle})` : ''}`);
     }
   }
-  const modus = roh?.modus === 'home' ? 'home' : 'enterprise';
+  const willHome = roh?.modus === 'home';
+  const passt = willHome && typeof roh.rechner === 'string' && rechnerName(roh.rechner) === dieserRechner && dieserRechner !== '';
+  if (willHome && !passt) fehler.push(typeof roh.rechner === 'string' && roh.rechner.trim()
+    ? 'Die Konfiguration ist fuer einen anderen Rechner ausgestellt: Betriebsart enterprise'
+    : 'Der Konfiguration fehlt die Angabe "rechner": Betriebsart enterprise. Mit home-einrichten neu anlegen.');
+  const modus = passt ? 'home' : 'enterprise';
   const k = { modus, fehler, modell: null, n8n: null };
   if (modus !== 'home') return k;
   const m = roh.modell ?? {};

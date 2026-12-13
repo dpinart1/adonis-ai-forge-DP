@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, request, type Server } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,12 @@ const kern = () => import('../server/kern.mjs');
 const wohngeld = readFileSync(new URL('./faelle/wohngeld_beantragen.md', import.meta.url), 'utf8');
 const analyse = readFileSync(new URL('./faelle/wohngeld_beantragen_analyse.md', import.meta.url), 'utf8');
 const ordner = mkdtempSync(join(tmpdir(), 'werkbank-'));
-const konfigDatei = (inhalt: unknown) => { const p = join(ordner, `k${Math.random()}.json`); writeFileSync(p, typeof inhalt === 'string' ? inhalt : JSON.stringify(inhalt)); return p; };
+// Eine home-Konfiguration gilt nur fuer den Rechner, fuer den sie ausgestellt ist: die Testdateien tragen deshalb diesen Rechner.
+const konfigDatei = (inhalt: unknown, rechner: string | null = hostname()) => {
+  const p = join(ordner, `k${Math.random()}.json`);
+  const mit = typeof inhalt === 'object' && inhalt && rechner !== null ? { rechner, ...inhalt } : inhalt;
+  writeFileSync(p, typeof mit === 'string' ? mit : JSON.stringify(mit)); return p;
+};
 const portVon = (s: Server) => (s.address() as AddressInfo).port;
 
 interface Gesehen { url: string; auth: string; body: any }
@@ -173,6 +178,38 @@ describe('Betriebsart home', () => {
     expect(await r.json()).toEqual({ ok: true, status: 200 });
     expect(gesehen.at(-1)).toMatchObject({ url: '/webhook/x', body: { quelle: 'bpmn-werkbank', art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 } } });
     expect(gesehen.at(-1)!.body.webhook).toBeUndefined();
+  });
+});
+
+describe('Erkennung des Rechners', () => {
+  const home = { modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'm', schluessel: 'sk-x' }, n8n: { webhook: 'http://127.0.0.1:5678/w' } };
+  it('bleibt enterprise, wenn die Konfiguration fuer einen anderen Rechner ausgestellt ist oder keinen nennt', async () => {
+    for (const rechner of ['ein-anderer-rechner', '', null]) {
+      const k = ladeKonfig(konfigDatei(home, rechner));
+      expect(k).toMatchObject({ modus: 'enterprise', modell: null, n8n: null });
+      expect(k.fehler).toHaveLength(1);
+    }
+    const s = await starte(0, ladeKonfig(konfigDatei(home, 'ein-anderer-rechner')));
+    try {
+      const b = `http://127.0.0.1:${portVon(s)}`;
+      expect(await (await fetch(`${b}/api/status`)).json()).toMatchObject({ modus: 'enterprise', modell: null, n8n: null });
+      expect((await post(b, '/api/chat', { nachrichten: [{ role: 'user', content: 'x' }] })).status).toBe(403);
+      expect((await post(b, '/api/n8n', {})).status).toBe(403);
+    } finally { s.close(); }
+  });
+  it('gilt als home nur auf dem eingetragenen Rechner, ohne Ruecksicht auf Schreibweise und Domaene', () => {
+    expect(ladeKonfig(konfigDatei(home, 'DP-Home.local'), 'dp-home').modus).toBe('home');
+    expect(ladeKonfig(konfigDatei(home, 'dp-home'), 'dp-home-2').modus).toBe('enterprise');
+    expect(ladeKonfig(konfigDatei(home), '').modus).toBe('enterprise');
+  });
+  it('richtet home fuer diesen Rechner ein und ueberschreibt nichts', async () => {
+    const ziel = join(ordner, 'neu', 'werkbank.config.json');
+    const lauf = () => new Promise<string>((ok) => { let aus = ''; const k = spawn('node', [fileURLToPath(new URL('../server/einrichten.mjs', import.meta.url))], { env: { ...process.env, WERKBANK_CONFIG: ziel } }); k.stdout.on('data', (d) => { aus += d; }); k.on('exit', () => ok(aus)); });
+    expect(await lauf()).toContain('eingerichtet');
+    expect(ladeKonfig(ziel)).toMatchObject({ modus: 'home', fehler: [], modell: { extern: false } });
+    writeFileSync(ziel, JSON.stringify({ ...JSON.parse(readFileSync(ziel, 'utf8')), merk: 1 }));
+    expect(await lauf()).toContain('unveraendert');
+    expect(JSON.parse(readFileSync(ziel, 'utf8')).merk).toBe(1);
   });
 });
 

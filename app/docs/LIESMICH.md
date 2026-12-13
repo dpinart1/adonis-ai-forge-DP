@@ -1,14 +1,20 @@
 # BPMN-Werkbank
 
 Lokale Anwendung: Prozessbeschreibung einlesen, als BPMN 2.0 anzeigen, prüfen, anpassen, analysieren und exportieren.
-Sie läuft nur auf diesem Rechner (127.0.0.1) und braucht keine Installation, nur Node.js 20 oder neuer **oder** Python 3.
+Sie läuft nur auf diesem Rechner (127.0.0.1) und braucht Node.js 20 oder neuer **oder** Python 3.
 
-## Starten
+## Installieren
+
+Dasselbe Paket für jeden Rechner. Zip entpacken, dann:
 
 | System | So geht es |
 |---|---|
-| Windows | Doppelklick auf `start.bat` |
-| macOS, Linux | Doppelklick auf `start.command` oder `bash start.command` |
+| Windows | Doppelklick auf `installieren.bat` |
+| macOS, Linux | Doppelklick auf `installieren.command` oder `bash installieren.command` |
+
+Das kopiert die Werkbank in den Benutzerordner (Windows: `%LOCALAPPDATA%\BPMN-Werkbank`, macOS/Linux:
+`~/Applications/BPMN-Werkbank`) und legt einen Starter auf den Desktop. Administratorrechte sind nicht nötig.
+Ohne Installation geht es auch: `start.bat` oder `start.command` direkt im entpackten Ordner.
 
 Der Browser öffnet `http://127.0.0.1:4780`. Beenden mit Strg+C im Fenster des Servers.
 Anderer Port: Umgebungsvariable `PORT` setzen, zum Beispiel `PORT=4781`.
@@ -16,18 +22,25 @@ Anderer Port: Umgebungsvariable `PORT` setzen, zum Beispiel `PORT=4781`.
 Mit Node.js stehen alle Funktionen bereit. Mit Python läuft die Werkbank als reine Anzeige- und Bearbeitungsanwendung:
 ohne Sprachmodell, ohne lokale Schnittstelle, ohne n8n.
 
-## Zwei Betriebsarten
+## Zwei Betriebsarten, automatisch erkannt
 
-**Enterprise (Vorgabe).** Ohne die Datei `werkbank.config.json` baut die Werkbank keine Verbindung nach außen auf.
+**Enterprise (Vorgabe auf jedem Rechner).** Die Werkbank baut keine Verbindung nach außen auf.
 Den Prozess beschreibst du mit dem Copilot-Agenten „Prozessanalyst“; seine Ausgabe öffnest du in der Werkbank
 (Datei öffnen oder Text einfügen).
 
-**Home.** Lege `werkbank.config.json` neben die Startdateien (Vorlage: `werkbank.config.beispiel.json`) und starte neu.
-Dann führt der Assistent der Werkbank das Gespräch selbst, mit denselben Anweisungen und demselben Ausgabeformat.
+**Home (nur auf dem dafür eingerichteten Rechner).** Einmal `home-einrichten.bat` oder `home-einrichten.command`
+ausführen. Das legt die Konfiguration im Benutzerordner an (`~/.bpmn-werkbank/werkbank.config.json`) und trägt den
+Namen dieses Rechners ein. Der Assistent der Werkbank führt dann das Gespräch selbst, mit denselben Anweisungen und
+demselben Ausgabeformat.
+
+Die Werkbank prüft bei jedem Start, ob die Konfiguration für genau diesen Rechner ausgestellt ist. Fehlt die Datei,
+fehlt der Rechnername oder passt er nicht, läuft sie als Enterprise. Eine auf einen anderen Rechner kopierte
+Konfiguration schaltet dort nichts frei. Die Betriebsart steht dauerhaft oben in der App.
 
 ```json
 {
   "modus": "home",
+  "rechner": "<wird von home-einrichten eingetragen>",
   "modell": { "adresse": "http://127.0.0.1:11434/v1", "name": "", "schluessel": "" },
   "n8n": { "webhook": "" }
 }
@@ -57,5 +70,5 @@ Prozess und Analyse · `LIZENZEN.md` enthaltene Bibliotheken.
 
 - Der Import der erzeugten BPMN-Datei in ARIS ist nicht erprobt. Die Datei besteht die Prüfung gegen das
   BPMN-2.0-Schema der OMG.
-- `start.bat` ist nicht auf Windows erprobt.
+- `start.bat`, `installieren.bat` und `home-einrichten.bat` sind nicht auf Windows erprobt.
 - Der Assistent ist mit einem Stellvertreter-Modell geprüft, nicht mit einem bestimmten lokalen Modell.

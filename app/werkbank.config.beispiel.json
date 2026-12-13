@@ -1,5 +1,6 @@
 {
   "modus": "home",
+  "rechner": "<Name dieses Rechners, wird von home-einrichten eingetragen>",
   "modell": {
     "adresse": "http://127.0.0.1:11434/v1",
     "name": "",

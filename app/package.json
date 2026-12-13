@@ -1,6 +1,6 @@
 {
   "name": "bpmn-werkbank",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Lokale App: Prozessbeschreibung einlesen, als BPMN 2.0 anzeigen und exportieren",

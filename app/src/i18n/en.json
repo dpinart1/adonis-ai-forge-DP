@@ -370,7 +370,7 @@
     "nicht_hinterlegt": "none (not needed for local models)",
     "testen": "Test connection",
     "einrichten": "How to set it up",
-    "einrichten_text": "Create the file werkbank.config.json next to the start files (template: werkbank.config.beispiel.json) and restart the workbench. Any OpenAI-compatible interface works, for example:",
+    "einrichten_text": "Run “home-einrichten” from the program folder once on this computer. It creates the configuration in your user folder (.bpmn-werkbank/werkbank.config.json) and issues it for this computer; on any other computer the workbench stays in enterprise mode. Enter address, model and, if needed, the key there and restart. Any OpenAI-compatible interface works, for example:",
     "einrichten_schluessel": "The key lives only in this file. It is never passed to the browser and does not belong in a repository. Addresses outside this computer must start with https.",
     "einrichten_kontext": "The instructions for the model are long. For local models set a context length of at least 32,000 tokens (with Ollama for example via OLLAMA_CONTEXT_LENGTH), otherwise the model forgets its instructions."
   },

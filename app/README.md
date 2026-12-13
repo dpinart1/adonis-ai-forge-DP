@@ -2,13 +2,13 @@
 
 Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.6.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
+Stand: Version 0.7.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
 
 ## Zwei Betriebsarten
 
 | | Enterprise (Vorgabe) | Home |
 |---|---|---|
-| Auslöser | keine `werkbank.config.json` | `werkbank.config.json` mit `"modus": "home"` |
+| Auslöser | Vorgabe: keine Konfiguration, oder eine, die nicht für diesen Rechner ausgestellt ist | Konfiguration mit `"modus": "home"` und dem Namen dieses Rechners (`"rechner"`), angelegt durch `home-einrichten` |
 | Gespräch und Analyse | Copilot-Agent „Prozessanalyst“ (`../enterprise-agent/`), Ergebnis als Datei oder eingefügter Text | Assistent in der App, über lokales Modell oder OpenRouter |
 | Verbindung nach außen | keine | nur zum eingetragenen Modell und Webhook; außerhalb des Rechners nur `https`, dauerhaft angezeigt |
 | Ergebnis | Prozess-JSON `prozess-json/1`, Analyse `analyse-json/1` | dasselbe Format, dieselben Anweisungen und Skills |

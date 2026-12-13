@@ -17,8 +17,8 @@ for (const noetig of ['dist/index.html', 'server/kern.mjs']) if (!existsSync(joi
 rmSync(ziel, { recursive: true, force: true });
 mkdirSync(join(ordner, 'server'), { recursive: true });
 cpSync(join(app, 'dist'), join(ordner, 'dist'), { recursive: true });
-for (const f of ['server.mjs', 'server.py', 'kern.mjs', 'mcp.mjs']) cpSync(join(app, 'server', f), join(ordner, 'server', f));
-for (const f of ['start.command', 'start.bat', 'werkbank.config.beispiel.json']) cpSync(join(app, f), join(ordner, f));
+for (const f of ['server.mjs', 'server.py', 'kern.mjs', 'mcp.mjs', 'einrichten.mjs']) cpSync(join(app, 'server', f), join(ordner, 'server', f));
+for (const f of ['start.command', 'start.bat', 'installieren.command', 'installieren.bat', 'home-einrichten.command', 'home-einrichten.bat', 'werkbank.config.beispiel.json']) cpSync(join(app, f), join(ordner, f));
 cpSync(join(app, 'docs/LIESMICH.md'), join(ordner, 'LIESMICH.md'));
 mkdirSync(join(ordner, 'formate'));
 for (const f of ['ausgabeformat.md', 'analyseformat.md']) cpSync(join(app, 'prompts', f), join(ordner, 'formate', f));
@@ -37,6 +37,18 @@ const fehler = [];
 const pruefe = (ok, text) => { if (!ok) fehler.push(text); };
 pruefe(!existsSync(join(wurzel, 'node_modules')) && !existsSync(join(wurzel, 'werkbank.config.json')), 'Paket enthaelt node_modules oder eine Konfiguration');
 pruefe((statSync(join(wurzel, 'start.command')).mode & 0o111) !== 0, 'start.command ist nicht ausfuehrbar');
+// Installation in einen fremden Benutzerordner: Programm und Starter liegen dort, eine Konfiguration entsteht dabei nicht
+{
+  const heim = mkdtempSync(join(tmpdir(), 'werkbank-heim-'));
+  mkdirSync(join(heim, 'Desktop'));
+  try {
+    execFileSync('bash', [join(wurzel, 'installieren.command')], { env: { PATH: process.env.PATH, HOME: heim }, stdio: 'pipe' });
+    const ort = join(heim, 'Applications/BPMN-Werkbank');
+    pruefe(existsSync(join(ort, 'dist/index.html')) && existsSync(join(ort, 'server/server.mjs')) && existsSync(join(ort, 'home-einrichten.command')), 'Installation unvollstaendig');
+    pruefe(existsSync(join(heim, 'Desktop/BPMN-Werkbank.command')) && readFileSync(join(heim, 'Desktop/BPMN-Werkbank.command'), 'utf8').includes(join(ort, 'start.command')), 'Starter auf dem Schreibtisch fehlt');
+    pruefe(!existsSync(join(heim, '.bpmn-werkbank')), 'Installation legt ungefragt eine Konfiguration an');
+  } catch (f) { fehler.push(`Installation scheitert: ${String(f.stderr ?? f.message).slice(0, 200)}`); }
+}
 const text = (p) => readFileSync(join(wurzel, p), 'utf8');
 pruefe(!/sk-[A-Za-z0-9]{8,}/.test(text('werkbank.config.beispiel.json')), 'Beispielkonfiguration enthaelt etwas, das wie ein Schluessel aussieht');
 

@@ -370,7 +370,7 @@
     "nicht_hinterlegt": "keiner (für lokale Modelle nicht nötig)",
     "testen": "Verbindung testen",
     "einrichten": "So richtest du es ein",
-    "einrichten_text": "Lege neben den Startdateien die Datei werkbank.config.json an (Vorlage: werkbank.config.beispiel.json) und starte die Werkbank neu. Jede Schnittstelle im OpenAI-Format funktioniert, zum Beispiel:",
+    "einrichten_text": "Führe auf diesem Rechner einmal „home-einrichten“ aus dem Programmordner aus. Das legt die Konfiguration im Benutzerordner an (.bpmn-werkbank/werkbank.config.json) und stellt sie für diesen Rechner aus; auf jedem anderen Rechner bleibt die Werkbank im Enterprise-Modus. Trage dort Adresse, Modell und gegebenenfalls den Schlüssel ein und starte neu. Jede Schnittstelle im OpenAI-Format funktioniert, zum Beispiel:",
     "einrichten_schluessel": "Der Schlüssel steht nur in dieser Datei. Er wird nie an den Browser gegeben und gehört nicht in ein Repository. Adressen außerhalb dieses Rechners müssen mit https beginnen.",
     "einrichten_kontext": "Die Anweisungen an das Modell sind lang. Stelle bei lokalen Modellen eine Kontextlänge von mindestens 32.000 Token ein (bei Ollama zum Beispiel über OLLAMA_CONTEXT_LENGTH), sonst vergisst das Modell seine Vorgaben."
   },

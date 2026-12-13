@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -60,7 +60,7 @@ const o = `http://127.0.0.1:${oben.address().port}`;
 const ordner = mkdtempSync(join(tmpdir(), 'werkbank-home-'));
 const starte = (port, konfig) => new Promise((ok, nein) => {
   const datei = join(ordner, `k${port}.json`);
-  writeFileSync(datei, JSON.stringify(konfig));
+  writeFileSync(datei, JSON.stringify({ rechner: hostname(), ...konfig }));
   const p = spawn('node', [join(hier, '../server/server.mjs')], { env: { ...process.env, PORT: String(port), WERKBANK_CONFIG: datei } });
   let aus = '';
   p.stdout.on('data', (d) => { aus += d; if (aus.includes('laeuft')) ok({ p, aus: () => aus }); });
