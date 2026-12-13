@@ -153,6 +153,18 @@ Gegenproben mit dem Code vor der Behebung: Server und Einrichtung 4 Tests rot, I
 
 Konfiguration: Die Reihenfolge ist `WERKBANK_CONFIG`, dann `~/.bpmn-werkbank/werkbank.config.json`, dann der Programmordner.
 
+## Zweites Codex-Review (0.9.3)
+
+Codex hat über den PR den gemergten Stand `3e6afac` geprüft: drei Befunde mittlerer Schwere, alle am Code bestätigt und behoben.
+
+| Befund | Behebung |
+|---|---|
+| Einrichten ließ eine vom Installer übernommene Konfiguration ohne Rechnerbindung unverändert; die Werkbank blieb in Enterprise | `einrichten.mjs` ergänzt die fehlende Bindung unter Erhalt der Einstellungen. Eine Bindung an einen anderen Rechner bleibt unangetastet. Test |
+| Schritttyp `constructor` oder `__proto__` galt als gültig, die BPMN-Erzeugung brach danach ab | Typtabelle nur noch über eigene Einträge (`Object.hasOwn`), gilt damit auch für Agentenprüfer und `/api/pruefen`. Test |
+| Auftrag im Kopierweg zeigte nach Änderungen von Hand und nach „Rückgängig“ den alten Prozess | Der Assistent wird nach jeder übernommenen Änderung neu gezeichnet. Abnahme |
+
+Die drei Tests waren vor der Behebung rot. Die Prüfung nach „Rückgängig“ war schon vorher grün und belegt allein nichts.
+
 ## Offene Punkte
 
 - Das Format ist mit zwei Claude-Modellen durchgespielt, nicht mit Copilot im Enterprise-Setup und nicht mit einem lokalen Modell. Beides steht aus.

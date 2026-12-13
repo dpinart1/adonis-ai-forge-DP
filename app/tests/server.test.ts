@@ -4,7 +4,7 @@ import { createServer, request, type Server } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error reine JS-Module ohne Typen
@@ -433,6 +433,27 @@ describe('Einrichtung und Installation (Haertung nach der getrennten Pruefung)',
     return ort;
   };
   const umgebung = (heim: string, mehr: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: heim, USERPROFILE: heim, ...mehr });
+
+  it('ergaenzt beim Einrichten die fehlende Rechnerbindung einer vom Installer uebernommenen Konfiguration (Codex-Befund)', () => {
+    const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-bind-'));
+    const ort = paket(join(wurzel, 'app')), heim = join(wurzel, 'heim');
+    const ziel = join(heim, '.bpmn-werkbank/werkbank.config.json');
+    mkdirSync(dirname(ziel), { recursive: true });
+    // So legt der Installer eine Konfiguration aus der Zeit vor der Rechnerbindung in den Benutzerordner
+    writeFileSync(ziel, JSON.stringify({ modus: 'home', modell: { adresse: 'http://127.0.0.1:11434/v1', name: 'mein-modell' } }));
+    const lauf = spawnSync('node', [join(ort, 'server/einrichten.mjs')], { env: umgebung(heim), encoding: 'utf8' });
+    expect(lauf.status).toBe(0);
+    const neu = JSON.parse(readFileSync(ziel, 'utf8'));
+    expect(neu).toMatchObject({ modus: 'home', modell: { name: 'mein-modell' } });
+    expect(neu.rechner).toBeTruthy();
+    const status = spawnSync('node', ['-e', `import(${JSON.stringify(join(ort, 'server/server.mjs'))}).then((m) => console.log(JSON.stringify(m.ladeKonfig())))`], { env: umgebung(heim), encoding: 'utf8' });
+    expect(JSON.parse(status.stdout)).toMatchObject({ modus: 'home', fehler: [] });
+    // Eine Bindung an einen anderen Rechner wird nicht umgeschrieben: kopierte Dateien bleiben wirkungslos
+    writeFileSync(ziel, JSON.stringify({ ...neu, rechner: 'ganz-anderer-rechner' }));
+    const zweiter = spawnSync('node', [join(ort, 'server/einrichten.mjs')], { env: umgebung(heim), encoding: 'utf8' });
+    expect(zweiter.stdout).toContain('unveraendert');
+    expect(JSON.parse(readFileSync(ziel, 'utf8')).rechner).toBe('ganz-anderer-rechner');
+  });
 
   it('uebernimmt eine aeltere Konfiguration aus dem Programmordner und stellt sie fuer diesen Rechner aus', () => {
     const wurzel = mkdtempSync(join(tmpdir(), 'werkbank-alt-'));
