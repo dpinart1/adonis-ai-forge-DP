@@ -56,7 +56,8 @@
     "nur_ansicht": "nur Ansicht",
     "export_titel": "Export:",
     "ansicht": "Ansicht des Diagramms",
-    "zoom_passend_titel": "Einpassen (0)"
+    "zoom_passend_titel": "Einpassen (0)",
+    "ladefehler_bleibt": "Das bisherige Modell „{name}“ ist unverändert geladen."
   },
   "detail": {
     "leer_titel": "Element auswählen",

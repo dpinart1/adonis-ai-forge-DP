@@ -88,7 +88,7 @@ function alles(): void {
   zeichneVerbindungen();
   assistent.zeichne();
   zeichneDetail();
-  zeichneHinweise();
+  zeichneHinweise(); zeichneLadefehler();
   zeichneSicht();
   zeichneAnalyse();
   zeichneGlossar();
@@ -137,6 +137,19 @@ function zeichneHinweise(): void {
       h('ul', { class: 'befunde' }, ...hinweise.map((b) => h('li', {}, befundText(b)))))] : []));
 }
 
+/** Fehlgeschlagenes Laden, waehrend ein Modell geladen ist: das Modell bleibt stehen, der Fehler steht darueber. */
+let ladefehler: { text: string; befunde: Befund[] } | null = null;
+function zeichneLadefehler(): void {
+  const ziel = nach('ladefehler');
+  ziel.hidden = !ladefehler;
+  ziel.replaceChildren(...(ladefehler ? [
+    h('button', { class: 'knopf', type: 'button', id: 'ladefehler-zu', onclick: () => { ladefehler = null; zeichneLadefehler(); } }, t('modell.hinweise_zu')),
+    h('strong', {}, ladefehler.text),
+    h('ul', { class: 'befunde' }, ...ladefehler.befunde.map((b) => h('li', {}, befundText(b)))),
+    h('p', { class: 'gedaempft', id: 'ladefehler-bleibt' }, t('modell.ladefehler_bleibt', { name: prozess?.name || dateiname })),
+  ] : []));
+}
+
 function knoepfe(): void {
   nach<HTMLButtonElement>('export').disabled = !xml;
   nach<HTMLButtonElement>('export-json').disabled = !prozess;
@@ -156,6 +169,12 @@ async function ladeInhalt(name: string, text: string, wechsle = true, alsAenderu
   const datei = { name };
   const fehler = nach('fehler');
   const zeigeFehler = (text: string, befunde: Befund[] = []): false => {
+    if (xml) {
+      // Ein Modell ist geladen: es bleibt samt ungespeicherter Aenderungen und Analyse stehen.
+      ladefehler = { text, befunde };
+      zeichneLadefehler(); zeigeSeite(wechsle ? 'modell' : seite);
+      return false;
+    }
     nach('fehler-text').textContent = text;
     nach('fehler-liste').replaceChildren(...befunde.map((b) => h('li', {}, befundText(b))));
     fehler.hidden = false; nach('leer').hidden = true;
@@ -204,11 +223,14 @@ async function ladeInhalt(name: string, text: string, wechsle = true, alsAenderu
     originalIds = neueIds; bearbeitenFehler = [];
     analyse = null; analyseRoh = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
     fehler.hidden = true; nach('leer').hidden = true;
+    ladefehler = null; zeichneLadefehler();
     nachLaden();
     knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeichneDetail();
     zeigeSeite(wechsle ? 'modell' : seite);
     return true;
   } catch (grund) {
+    // Ein gescheiterter Import hat die Zeichenflaeche geleert: das bisherige Modell wieder zeichnen.
+    if (xml) await zeigeSicht(sicht);
     return zeigeFehler(t('modell.fehler_datei', { name: datei.name, grund: grund instanceof Error ? grund.message : String(grund) }));
   }
 }

@@ -56,7 +56,8 @@
     "nur_ansicht": "view only",
     "export_titel": "Export:",
     "ansicht": "Diagram view",
-    "zoom_passend_titel": "Fit (0)"
+    "zoom_passend_titel": "Fit (0)",
+    "ladefehler_bleibt": "The previous model \"{name}\" is still loaded, unchanged."
   },
   "detail": {
     "leer_titel": "Select an element",

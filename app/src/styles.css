@@ -86,6 +86,8 @@ main { flex: 1; min-height: 0; padding: var(--abstand-6); overflow: auto; }
 
 .knopf:disabled { opacity: 0.5; cursor: not-allowed; }
 .hinweise { padding: var(--abstand-3) var(--abstand-4); border-color: var(--farbe-warnung); font-size: var(--schrift-sm); }
+.ladefehler { border-color: var(--farbe-fehler); }
+.ladefehler strong { color: var(--farbe-fehler); }
 .hinweise summary { cursor: pointer; font-weight: var(--staerke-mittel); color: var(--farbe-warnung); }
 .hinweise .knopf { float: right; padding: 2px var(--abstand-2); }
 .befunde { margin: var(--abstand-2) 0 0; padding-left: var(--abstand-6); font-size: var(--schrift-sm); text-align: left; max-width: 80ch; }
