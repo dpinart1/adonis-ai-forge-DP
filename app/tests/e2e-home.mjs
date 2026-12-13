@@ -164,6 +164,23 @@ try {
   pruefe(anfragen.at(-1).messages.at(-1).content.includes('UNTERLAGE notiz.txt:\nAntrag kommt per Post.'), 'Unterlage geht nicht an das Modell');
   pruefe((await seite.innerText('.nachricht.nutzer')).includes('notiz.txt') && !(await seite.innerText('.nachricht.nutzer')).includes('per Post'), 'Unterlage wird im Gespraech nicht als Anhang gezeigt');
   await seite.screenshot({ path: join(ausgabe, 'home-assistent.png') });
+  // Word und PDF: der Text wird im Browser herausgelesen und geht als Unterlage an das Modell
+  await seite.setInputFiles('#assistent-inhalt input[type="file"]', [join(hier, 'faelle/unterlage.docx'), join(hier, 'faelle/unterlage.pdf')]);
+  await seite.waitForFunction(() => document.getElementById('chat-anhang')?.textContent.includes('unterlage.pdf'));
+  pruefe((await seite.innerText('#chat-anhang')).includes('unterlage.docx'), 'Word-Datei wird nicht als Anhang angenommen');
+  await seite.fill('#chat-eingabe', 'Bitte beide auswerten.');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => document.querySelectorAll('.nachricht.nutzer').length === 2 && !document.getElementById('chat-schreibt'));
+  const mitDateien = anfragen.at(-1).messages.at(-1).content;
+  pruefe(mitDateien.includes('UNTERLAGE unterlage.docx:\nAblauf Reisekosten\n') && mitDateien.includes('Antrag prüfen | Teamleitung'), 'Text der Word-Datei geht nicht an das Modell');
+  pruefe(mitDateien.includes('UNTERLAGE unterlage.pdf:\nAblauf Urlaubsantrag') && mitDateien.includes('Die Teamleitung genehmigt oder lehnt ab.'), `Text des PDF geht nicht an das Modell (${mitDateien.slice(-160)})`);
+  pruefe(!mitDateien.includes('%PDF') && !mitDateien.includes('<w:'), 'Rohdaten der Datei gehen an das Modell');
+  // Gescanntes PDF ohne Text: verstaendliche Meldung, kein leerer Anhang
+  const meldungen = [];
+  seite.on('dialog', (d) => { meldungen.push(d.message()); }); // angenommen wird der Dialog von der Behandlung weiter oben
+  await seite.setInputFiles('#assistent-inhalt input[type="file"]', join(hier, 'faelle/unterlage_ohne_text.pdf'));
+  await seite.waitForTimeout(1500);
+  pruefe(meldungen.some((m) => m.includes('unterlage_ohne_text.pdf') && m.includes('keinen lesbaren Text')) && await seite.locator('#chat-anhang').count() === 0, `PDF ohne Text wird nicht verstaendlich abgelehnt (${meldungen.join(' / ')})`);
   await seite.fill('#chat-eingabe', 'Modellfehler');
   await seite.click('#chat-senden');
   await seite.waitForSelector('.nachricht .fehlertext');

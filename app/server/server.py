@@ -22,7 +22,7 @@ KOPFZEILEN = {
 class Abruf(SimpleHTTPRequestHandler):
     # .js muss als JavaScript ausgeliefert werden, sonst laedt der Browser das Modul nicht
     # (die Windows-Registrierung meldet dafuer gelegentlich text/plain).
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".json": "application/json"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json"}
 
     def end_headers(self):
         for name, wert in KOPFZEILEN.items():

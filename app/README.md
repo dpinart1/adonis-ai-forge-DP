@@ -2,7 +2,7 @@
 
 Lokale App für Prozessmodelle: Prozess beschreiben, als BPMN 2.0 anzeigen, gegen Modellierungsregeln prüfen, anpassen, analysieren und weitergeben. Sie läuft nur auf dem eigenen Rechner.
 
-Stand: Version 0.7.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
+Stand: Version 0.8.0, Slices S1 bis S8, siehe [docs/PLAN.md](docs/PLAN.md). Kurzanleitung für Anwender: [docs/LIESMICH.md](docs/LIESMICH.md). Auftrag für die Gegenprüfung durch Codex: [docs/CODEX-PRUEFAUFTRAG.md](docs/CODEX-PRUEFAUFTRAG.md).
 
 ## Zwei Betriebsarten
 
@@ -19,7 +19,7 @@ Der Assistent verwendet die Texte des Agenten unverändert (`../enterprise-agent
 
 - **Start:** fünf Schritte vom erzählten Ablauf zum geprüften Modell, je nach Betriebsart.
 - **Modell:** Diagramm mit Suche (`/`), Pfad hervorheben, Übersichtskarte, Zoom (`+`, `−`, `0`, `1`), Vollbild. Darunter die Tafel mit Überblick, Schrittliste, Beteiligten, Nachrichten und Prüfung; jede Zeile springt ins Diagramm. Rechts Beschreibung und Bearbeitung des gewählten Elements.
-- **Assistent** (Home): Prozess erzählen, Unterlagen auswerten, analysieren, ändern.
+- **Assistent** (Home): Prozess erzählen, Unterlagen auswerten (Text, Word `.docx`, PDF), analysieren, ändern.
 - **Analyse:** Kennzahlen sofort, Bewertung, Befunde, Maßnahmen, Ist/Soll, Report.
 - **Import & Export:** Datei öffnen oder Text einfügen; BPMN, Prozess-JSON, Steckbrief, SVG, PNG, Report.
 - **Verbindungen:** Sprachmodell, lokale Schnittstelle und MCP, n8n.

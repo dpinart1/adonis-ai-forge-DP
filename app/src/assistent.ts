@@ -15,6 +15,7 @@ import { istAnalyse, pruefeAnalyse } from './analyse';
 import { alsRoh } from './bearbeiten';
 import { leseText, pruefe, type Befund, type Prozess } from './prozess';
 import { aussenHinweis, gewaehltesModell, type Status } from './verbindung';
+import { ENDUNGEN, leseUnterlage } from './unterlage';
 
 export const WEGE = ['aufnehmen', 'unterlagen', 'analysieren', 'aendern'] as const;
 export type Weg = (typeof WEGE)[number];
@@ -188,10 +189,11 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
 
   async function haengeAn(dateien: FileList | null): Promise<void> {
     for (const datei of [...(dateien ?? [])]) {
-      if (!/\.(md|txt|json|csv|bpmn|xml)$/i.test(datei.name)) { alert(t('assistent.anhang_typ', { name: datei.name })); continue; }
-      const text = await datei.text();
-      if (text.length > MAX_UNTERLAGE) { alert(t('assistent.anhang_gross', { name: datei.name })); continue; }
-      anhang.push({ name: datei.name, text });
+      // Word und PDF werden hier im Browser in Text umgewandelt; an das Modell geht nur dieser Text.
+      const u = await leseUnterlage(datei);
+      if ('fehler' in u) { alert(t(`assistent.anhang_${u.fehler}`, { name: datei.name })); continue; }
+      if (u.text.length > MAX_UNTERLAGE) { alert(t('assistent.anhang_gross', { name: datei.name })); continue; }
+      anhang.push({ name: datei.name, text: u.text });
     }
     zeichne();
   }
@@ -227,7 +229,7 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
       oninput: (ev: Event) => { entwurf = (ev.target as HTMLTextAreaElement).value; },
       onkeydown: (ev: Event) => { const k = ev as KeyboardEvent; if (k.key === 'Enter' && !k.shiftKey) { k.preventDefault(); sende(); } } });
     eingabe.value = entwurf; eingabe.disabled = laeuft || brauchtProzess;
-    const datei = h('input', { type: 'file', multiple: true, hidden: true, accept: '.md,.txt,.json,.csv,.bpmn,.xml', onchange: (ev: Event) => { const f = ev.target as HTMLInputElement; void haengeAn(f.files); f.value = ''; } });
+    const datei = h('input', { type: 'file', multiple: true, hidden: true, accept: ENDUNGEN.map((e) => `.${e}`).join(','), onchange: (ev: Event) => { const f = ev.target as HTMLInputElement; void haengeAn(f.files); f.value = ''; } });
     const knopf = (id: string, text: string, tu: () => void, klasse = 'knopf', aus = false) => { const k = h('button', { class: klasse, id, type: 'button', onclick: tu }, text); k.disabled = aus; return k; };
     ziel.replaceChildren(
       h('div', { class: 'werkzeug' }, wahl, h('span', { class: 'gedaempft klein' }, t('assistent.modell', { name: gewaehltesModell() || s.modell.name || '–', host: s.modell.host })), h('span', { class: 'fuell' }),

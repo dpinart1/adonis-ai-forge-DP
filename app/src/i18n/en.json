@@ -414,7 +414,7 @@
     "abgebrochen": "Stopped.",
     "fehler": "The language model did not answer. {grund}",
     "pruefung_gescheitert": "The result still fails the check after {anzahl} corrections. Describe the affected part more precisely or choose a stronger model.",
-    "anhang_typ": "{name}: Only text files (.md, .txt, .json, .csv, .bpmn) can be attached. Copy the text from PDF or Word into the message.",
+    "anhang_typ": "{name}: You can attach Word (.docx), PDF and text files (.md, .txt, .json, .csv, .bpmn). Please save older Word files (.doc) as .docx or PDF.",
     "anhang_gross": "{name} is too large for one message.",
     "korrektur": "The workbench checked the result and reported errors. The model is correcting it.",
     "unterlagen": "Documents: {namen}",
@@ -434,7 +434,7 @@
     "weg_analysieren": "Analyse the process",
     "weg_aendern": "Change the process",
     "platz_aufnehmen": "Describe what happens: who does what, with which tools, and what triggers the process?",
-    "platz_unterlagen": "Attach documents or paste the text and say which process it is about.",
+    "platz_unterlagen": "Attach documents (Word, PDF, text) or paste the text and say which process it is about.",
     "platz_analysieren": "Say what the analysis should focus on, or start it right away.",
     "platz_aendern": "Describe the change, for example: “After the check, the query to the applicant is missing.”",
     "eingabe": "Message to the assistant",
@@ -454,7 +454,9 @@
     "senden": "Send",
     "anhaengen": "Attach document",
     "zu_gross": "The message with its documents is too large for one request and was not sent. Attach fewer or shorter documents.",
-    "abgeschnitten": "The model cut the answer off at its length limit; the result is incomplete and was not applied. Choose a model with a larger output length or split the process."
+    "abgeschnitten": "The model cut the answer off at its length limit; the result is incomplete and was not applied. Choose a model with a larger output length or split the process.",
+    "anhang_leer": "{name} contains no readable text. A scanned PDF consists of images only; that needs text recognition, which the workbench does not have.",
+    "anhang_unlesbar": "{name} cannot be read. The file is damaged, password-protected or has a different format than its extension says."
   },
   "start": {
     "titel": "Five steps from a described flow to a checked model",

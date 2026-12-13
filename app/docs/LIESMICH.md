@@ -53,6 +53,7 @@ Konfiguration schaltet dort nichts frei. Die Betriebsart steht dauerhaft oben in
   Alternativ die Umgebungsvariable `WERKBANK_SCHLUESSEL`.
 - Adressen außerhalb dieses Rechners müssen mit `https` beginnen. Die Werkbank zeigt dann dauerhaft an,
   dass Inhalte den Rechner verlassen.
+- Unterlagen für den Assistenten: Word (`.docx`), PDF und Textdateien. Der Text wird im Browser herausgelesen; ein gescanntes PDF ohne Text und altes `.doc` gehen nicht.
 - Lokale Modelle brauchen eine Kontextlänge von mindestens 32.000 Token, sonst gehen die Vorgaben verloren.
 
 ## Schnittstellen (nur mit Node.js)

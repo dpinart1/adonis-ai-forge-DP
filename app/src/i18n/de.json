@@ -414,7 +414,7 @@
     "abgebrochen": "Abgebrochen.",
     "fehler": "Das Sprachmodell hat nicht geantwortet. {grund}",
     "pruefung_gescheitert": "Das Ergebnis besteht die Prüfung auch nach {anzahl} Korrekturen nicht. Beschreibe die betroffene Stelle genauer oder wähle ein stärkeres Modell.",
-    "anhang_typ": "{name}: Nur Textdateien (.md, .txt, .json, .csv, .bpmn) lassen sich anhängen. Kopiere den Text aus PDF oder Word in die Nachricht.",
+    "anhang_typ": "{name}: Anhängen lassen sich Word (.docx), PDF und Textdateien (.md, .txt, .json, .csv, .bpmn). Ältere Word-Dateien (.doc) bitte als .docx oder PDF speichern.",
     "anhang_gross": "{name} ist zu groß für eine Nachricht.",
     "korrektur": "Die Werkbank hat das Ergebnis geprüft und Fehler zurückgemeldet. Das Modell korrigiert.",
     "unterlagen": "Unterlagen: {namen}",
@@ -434,7 +434,7 @@
     "weg_analysieren": "Prozess analysieren",
     "weg_aendern": "Prozess ändern",
     "platz_aufnehmen": "Erzähle, was passiert: Wer macht was, womit, und was löst den Prozess aus?",
-    "platz_unterlagen": "Hänge Unterlagen an oder füge den Text ein und sage, um welchen Prozess es geht.",
+    "platz_unterlagen": "Hänge Unterlagen an (Word, PDF, Text) oder füge den Text ein und sage, um welchen Prozess es geht.",
     "platz_analysieren": "Schreibe, worauf die Analyse achten soll, oder starte sie direkt.",
     "platz_aendern": "Beschreibe die Änderung, zum Beispiel: „Nach der Prüfung fehlt die Rückfrage beim Antragsteller.“",
     "eingabe": "Nachricht an den Assistenten",
@@ -454,7 +454,9 @@
     "senden": "Senden",
     "anhaengen": "Unterlage anhängen",
     "zu_gross": "Die Nachricht ist mit ihren Unterlagen zu groß für eine Anfrage und wurde nicht gesendet. Hänge weniger oder kürzere Unterlagen an.",
-    "abgeschnitten": "Das Modell hat die Antwort wegen seiner Längengrenze abgeschnitten; das Ergebnis ist unvollständig und wurde nicht übernommen. Wähle ein Modell mit größerer Ausgabelänge oder teile den Prozess auf."
+    "abgeschnitten": "Das Modell hat die Antwort wegen seiner Längengrenze abgeschnitten; das Ergebnis ist unvollständig und wurde nicht übernommen. Wähle ein Modell mit größerer Ausgabelänge oder teile den Prozess auf.",
+    "anhang_leer": "{name} enthält keinen lesbaren Text. Ein gescanntes PDF besteht nur aus Bildern; dafür ist eine Texterkennung nötig, die die Werkbank nicht hat.",
+    "anhang_unlesbar": "{name} lässt sich nicht lesen. Die Datei ist beschädigt, mit einem Kennwort geschützt oder hat ein anderes Format, als ihre Endung sagt."
   },
   "start": {
     "titel": "In fünf Schritten vom erzählten Ablauf zum geprüften Modell",
