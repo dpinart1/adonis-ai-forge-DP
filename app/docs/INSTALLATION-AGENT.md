@@ -1,6 +1,6 @@
 # Installation durch einen Agenten (Computer Use)
 
-Diese Datei richtet sich an einen Agenten, der die BPMN-Werkbank auf dem Rechner des Nutzers installiert. Sie ist so geschrieben, dass jeder Schritt ein Befehl mit einem prüfbaren Ergebnis ist. Für Menschen gibt es [INSTALLATION.md](INSTALLATION.md).
+Diese Datei richtet sich an einen Agenten, der die BPMN-Werkbank auf dem Rechner des Nutzers installiert. Sie ist so geschrieben, dass jeder Schritt ein Befehl mit einem prüfbaren Ergebnis ist. Für Menschen gibt es [INSTALLATION.md](INSTALLATION.md). Ein fertiger Auftrag zum Einfügen in Codex steht in [CODEX-INSTALLATION.md](CODEX-INSTALLATION.md).
 
 ## Auftrag
 
