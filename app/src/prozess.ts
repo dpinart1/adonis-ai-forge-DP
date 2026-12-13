@@ -131,7 +131,8 @@ export function pruefe(rohWert: unknown): Ergebnis {
       if (!ein) fehler('ohne_vorgaenger', { schritt: s.id });
       if (!aus) fehler('ohne_folge', { schritt: s.id });
     }
-    if (!s.name && s.typ !== 'parallel') hinweis('schritt_ohne_name', { schritt: s.id });
+    // Eine Entscheidung mit einem Ausgang fuehrt nur Wege zusammen und traegt ueblicherweise keinen Namen.
+    if (!s.name && s.typ !== 'parallel' && !(s.typ === 'entscheidung' && aus < 2)) hinweis('schritt_ohne_name', { schritt: s.id });
     if (s.typ === 'aufgabe' && !s.beschreibung) hinweis('beschreibung_fehlt', { schritt: s.id });
     if (s.typ === 'aufgabe' && aus > 1) hinweis('aufgabe_verzweigt', { schritt: s.id });
     if (s.typ === 'entscheidung') {

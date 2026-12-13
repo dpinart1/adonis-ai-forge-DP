@@ -20,6 +20,8 @@ export const WEGE = ['aufnehmen', 'unterlagen', 'analysieren', 'aendern'] as con
 export type Weg = (typeof WEGE)[number];
 const MAX_UNTERLAGE = 200_000;
 const MAX_KORREKTUREN = 2;
+/** Der Server nimmt hoechstens 2 MB an; darunter bleibt Luft fuer die Antwortrunden. */
+export const MAX_ANFRAGE = 1_800_000;
 
 const ohneKopf = (skill: string): string => skill.replace(/^---[\s\S]*?---\s*/, '');
 const WEG_TEXT: Record<Weg, string> = {
@@ -47,7 +49,9 @@ export type Urteil = { art: 'nichts' } | { art: 'ok'; was: 'prozess' | 'analyse'
 /** Prueft eine Antwort des Modells. Text ohne JSON-Block ist Gespraech und kein Ergebnis. */
 export function beurteile(antwort: string, ist: Prozess | null): Urteil {
   const g = leseText(antwort);
-  if (!('roh' in g)) return g.code === 'kein_json' ? { art: 'nichts' } : { art: 'fehler', befunde: [g] };
+  // Ein begonnener, nicht geschlossener json-Block ist kein Gespraech, sondern ein abgebrochenes Ergebnis.
+  const offen = (antwort.match(/```/g) ?? []).length % 2 === 1 && /```json[^`]*$/.test(antwort);
+  if (!('roh' in g)) return g.code === 'kein_json' && !offen ? { art: 'nichts' } : { art: 'fehler', befunde: [offen ? { art: 'fehler', code: 'json_offen', werte: {} } : g] };
   if (istAnalyse(g.roh)) {
     if (!ist) return { art: 'fehler', befunde: [{ art: 'fehler', code: 'analyse_ohne_prozess', werte: {} }] };
     const e = pruefeAnalyse(g.roh, ist);
@@ -59,11 +63,12 @@ export function beurteile(antwort: string, ist: Prozess | null): Urteil {
   return e.prozess ? { art: 'ok', was: 'prozess', name: e.prozess.name } : { art: 'fehler', befunde: e.befunde.filter((b) => b.art === 'fehler') };
 }
 
-/** Liest den Antwortstrom (Server-Sent Events im OpenAI-Format) und meldet jedes Textstueck. */
-export async function liesStrom(antwort: Response, stueck: (text: string) => void): Promise<void> {
+/** Liest den Antwortstrom (Server-Sent Events im OpenAI-Format) und meldet jedes Textstueck.
+ *  Liefert den Grund des Endes ("stop", "length", ...); ein Fehlerereignis im Strom wird als Fehler geworfen. */
+export async function liesStrom(antwort: Response, stueck: (text: string) => void): Promise<string> {
   const leser = antwort.body!.getReader();
   const dekoder = new TextDecoder();
-  let rest = '';
+  let rest = '', ende = '';
   for (;;) {
     const { done, value } = await leser.read();
     rest += dekoder.decode(value ?? new Uint8Array(), { stream: !done });
@@ -72,14 +77,21 @@ export async function liesStrom(antwort: Response, stueck: (text: string) => voi
     for (const zeile of zeilen) {
       const daten = zeile.startsWith('data:') ? zeile.slice(5).trim() : '';
       if (!daten || daten === '[DONE]') continue;
-      try { const text = JSON.parse(daten)?.choices?.[0]?.delta?.content; if (typeof text === 'string') stueck(text); } catch { /* unvollstaendige oder fremde Zeile */ }
+      let ereignis: { error?: { message?: unknown } | string; choices?: { delta?: { content?: unknown }; finish_reason?: unknown }[] };
+      try { ereignis = JSON.parse(daten); } catch { continue; /* unvollstaendige oder fremde Zeile */ }
+      if (ereignis?.error) throw new Error(String(typeof ereignis.error === 'string' ? ereignis.error : ereignis.error.message ?? 'error').slice(0, 300));
+      const wahl = ereignis?.choices?.[0];
+      if (typeof wahl?.delta?.content === 'string') stueck(wahl.delta.content);
+      if (typeof wahl?.finish_reason === 'string') ende = wahl.finish_reason;
     }
-    if (done) return;
+    if (done) return ende;
   }
 }
 
 interface Nachricht {
   rolle: 'user' | 'assistant'; text: string; art?: 'pruefung'; unterlagen?: string[];
+  /** Geht nicht (mehr) an das Modell: zu grosse Nachricht. */
+  verworfen?: boolean;
   ergebnis?: { was: 'prozess' | 'analyse'; name: string }; fehler?: string; befunde?: Befund[];
 }
 export interface AssistentUmfeld {
@@ -115,21 +127,31 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
   let entwurf = '';
 
   const rolle = (n: Nachricht) => ({ role: n.rolle, content: n.text });
+  // Leere Antworten (Fehler, Abbruch) und verworfene Nachrichten gehen nicht erneut an das Modell.
+  const sendbar = (n: Nachricht) => !n.verworfen && !(n.rolle === 'assistant' && !n.text.trim());
+  const letzteBlase = () => { const alle = ziel.querySelectorAll<HTMLElement>('.nachricht.modell .text'); return alle.length ? alle[alle.length - 1] : null; };
 
   async function frage(text: string, art?: 'pruefung', unterlagen?: string[]): Promise<void> {
-    verlauf.push({ rolle: 'user', text, art, unterlagen });
+    const eigene: Nachricht = { rolle: 'user', text, art, unterlagen };
+    verlauf.push(eigene);
     const antwort: Nachricht = { rolle: 'assistant', text: '' };
-    const nachrichten = [{ role: 'system', content: systemanweisung(weg, u.prozess()) }, ...verlauf.map(rolle)];
+    const nachrichten = [{ role: 'system', content: systemanweisung(weg, u.prozess()) }, ...verlauf.filter(sendbar).map(rolle)];
+    const rumpf = JSON.stringify({ nachrichten, modell: gewaehltesModell() || undefined });
     verlauf.push(antwort);
+    if (new Blob([rumpf]).size > MAX_ANFRAGE) { eigene.verworfen = true; antwort.fehler = t('assistent.zu_gross'); zeichne(); return; }
     laeuft = true; abbruch = new AbortController(); zeichne();
+    let ende = '';
     try {
-      const r = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abbruch.signal,
-        body: JSON.stringify({ nachrichten, modell: gewaehltesModell() || undefined }) });
-      if (!r.ok) { const f = await r.json().catch(() => ({})) as { fehler?: string; status?: number; text?: string }; throw new Error([f.fehler, f.status, f.text].filter(Boolean).join(' ') || String(r.status)); }
-      const blase = ziel.querySelector<HTMLElement>('.nachricht:last-child .text');
-      const protokoll = ziel.querySelector<HTMLElement>('#chat-verlauf');
-      await liesStrom(r, (stueck) => {
+      const r = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abbruch.signal, body: rumpf });
+      if (!r.ok) {
+        const f = await r.json().catch(() => ({})) as { fehler?: string; status?: number };
+        if (r.status === 413) eigene.verworfen = true;
+        throw new Error(r.status === 413 ? t('assistent.zu_gross') : [f.fehler, f.status].filter(Boolean).join(' ') || String(r.status));
+      }
+      ende = await liesStrom(r, (stueck) => {
         antwort.text += stueck;
+        // Die Blase wird je Stueck gesucht: ein Neuzeichnen (Sprache, Darstellung) haengt die alte ab.
+        const blase = letzteBlase(), protokoll = ziel.querySelector<HTMLElement>('#chat-verlauf');
         if (blase) { blase.replaceChildren(...alsElemente(antwort.text)); if (protokoll) protokoll.scrollTop = protokoll.scrollHeight; }
       });
       if (!antwort.text.trim()) throw new Error(t('assistent.leer'));
@@ -138,6 +160,8 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
     }
     laeuft = false; abbruch = null;
     if (antwort.fehler) { zeichne(); return; }
+    // Vom Modell wegen seiner Laengengrenze abgeschnitten: eine Korrekturrunde wuerde genauso enden.
+    if (ende === 'length') { antwort.fehler = t('assistent.abgeschnitten'); zeichne(); return; }
     const urteil = beurteile(antwort.text, u.prozess());
     if (urteil.art === 'ok') {
       korrekturen = 0;
@@ -215,7 +239,7 @@ export function erstelleAssistent(ziel: HTMLElement, u: AssistentUmfeld): { zeic
               brauchtProzess ? h('p', { class: 'fehlertext' }, t('assistent.braucht_prozess')) : null,
               p && (weg === 'analysieren' || weg === 'aendern') ? h('p', {}, t('assistent.geladen', { name: p.name })) : null,
               weg === 'analysieren' && p ? knopf('chat-start', t('assistent.start_analyse'), () => { entwurf = t('assistent.start_analyse_text'); sende(); }, 'knopf knopf-haupt') : null)]),
-        laeuft ? h('div', { class: 'nachricht system' }, t('assistent.schreibt')) : null),
+        laeuft ? h('div', { class: 'nachricht system', id: 'chat-schreibt' }, t('assistent.schreibt')) : null),
       ...(anhang.length ? [h('p', { class: 'gedaempft klein', id: 'chat-anhang' }, t('assistent.unterlagen', { namen: anhang.map((a) => a.name).join(', ') }), ' ',
         h('button', { class: 'verweis', type: 'button', onclick: () => { anhang = []; zeichne(); } }, t('assistent.anhang_weg')))] : []),
       h('div', { class: 'chat-eingabe' }, eingabe, datei, h('div', { class: 'gruppe' },

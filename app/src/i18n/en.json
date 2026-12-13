@@ -182,10 +182,12 @@
     "regel_name_doppelt": "The name “{name}” occurs twice ({anderer} and {schritt}). Equal names should mean the same step.",
     "regel_abkuerzung": "Step {schritt} uses the abbreviation {kurz} without explaining it in the description.",
     "regel_personendaten": "Step {schritt} probably contains personal data ({art}). A process model names roles, not people.",
-    "regel_parallel_offen": "In “{pool}” there are {teilt} parallel splits and {fuehrt} joins. Every parallel branch should be joined again.",
+    "regel_parallel_offen": "In “{pool}” there are {teilt} parallel splits and {fuehrt} joins. Check whether the parallel paths should be joined again.",
     "regel_gross": "The process has {anzahl} tasks. From about 30 it pays to move sections into separate processes.",
     "regel_ohne_zweck": "The process lacks the summary with purpose, trigger and result.",
-    "analyse_ohne_prozess": "An analysis needs the process to be loaded first."
+    "analyse_ohne_prozess": "An analysis needs the process to be loaded first.",
+    "regel_parallel_wartet": "In “{pool}” there are {fuehrt} parallel joins but only {teilt} splits. A join waits for every incoming path; if one never arrives, the flow stops there.",
+    "json_offen": "The JSON block is not closed: the output was cut off early."
   },
   "bearbeiten": {
     "titel": "Edit",
@@ -448,7 +450,9 @@
     "anhang_weg": "remove",
     "stopp": "Stop",
     "senden": "Send",
-    "anhaengen": "Attach document"
+    "anhaengen": "Attach document",
+    "zu_gross": "The message with its documents is too large for one request and was not sent. Attach fewer or shorter documents.",
+    "abgeschnitten": "The model cut the answer off at its length limit; the result is incomplete and was not applied. Choose a model with a larger output length or split the process."
   },
   "start": {
     "titel": "Five steps from a described flow to a checked model",

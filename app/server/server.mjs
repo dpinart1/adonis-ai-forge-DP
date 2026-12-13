@@ -4,6 +4,7 @@
 // - nur in der Betriebsart "home" (werkbank.config.json): Sprachmodell (/api/chat, /api/modelle) und n8n (/api/n8n)
 // Der Browser spricht immer nur mit diesem Server; Schluessel bleiben in der Konfigurationsdatei.
 import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
@@ -25,7 +26,7 @@ export const KOPFZEILEN = {
 const GRENZE = 2 * 1024 * 1024;
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
-const istLokal = (hostname) => hostname === 'localhost' || hostname === '[::1]' || /^127\./.test(hostname);
+export const istLokal = (hostname) => hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
 function adresse(wert, was, fehler) {
   if (!wert) return null;
   let u;
@@ -40,7 +41,11 @@ export function ladeKonfig(pfad = process.env.WERKBANK_CONFIG ?? join(APP, 'werk
   const fehler = [];
   let roh = {};
   if (existsSync(pfad)) {
-    try { roh = JSON.parse(readFileSync(pfad, 'utf8').replace(/^﻿/, '')); } catch (f) { fehler.push(`werkbank.config.json ist nicht lesbar: ${f.message}`); }
+    try { roh = JSON.parse(readFileSync(pfad, 'utf8').replace(/^﻿/, '')); } catch (f) {
+      // Die Meldung des Parsers kann Dateiinhalt zitieren (auch Teile des Schluessels) und geht deshalb nie an den Browser.
+      const stelle = /position (\d+)/.exec(String(f?.message))?.[1];
+      fehler.push(`werkbank.config.json ist kein gueltiges JSON${stelle ? ` (Zeichen ${stelle})` : ''}`);
+    }
   }
   const modus = roh?.modus === 'home' ? 'home' : 'enterprise';
   const k = { modus, fehler, modell: null, n8n: null };
@@ -70,14 +75,15 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     // Nur Anfragen an die eigene Adresse: schuetzt vor Webseiten, die ueber einen fremden Namen auf 127.0.0.1 zeigen.
     const eigen = server.address().port;
     const host = anfrage.headers.host ?? '';
-    if (host !== `127.0.0.1:${eigen}` && host !== `localhost:${eigen}`) return text(403, 'Gesperrt');
+    const namen = [`127.0.0.1:${eigen}`, `localhost:${eigen}`, ...(eigen === 80 ? ['127.0.0.1', 'localhost'] : [])];
+    if (!namen.includes(host)) return text(403, 'Gesperrt');
 
     let pfad;
     try { pfad = decodeURIComponent(new URL(anfrage.url, 'http://lokal').pathname); } catch { return text(400, 'Ungueltige Adresse'); }
 
     if (pfad.startsWith('/api/')) {
       try { return await api(pfad, anfrage, antwort, { json, host }); }
-      catch (f) { if (!antwort.headersSent) return json(500, { fehler: 'intern', text: String(f?.message ?? f).slice(0, 300) }); antwort.end(); return; }
+      catch (f) { console.error(`Fehler in ${pfad}: ${String(f?.message ?? f).slice(0, 300)}`); if (!antwort.headersSent) return json(500, { fehler: 'intern' }); antwort.end(); return; }
     }
 
     if (anfrage.method !== 'GET' && anfrage.method !== 'HEAD') return text(405, 'Nur GET');
@@ -103,6 +109,11 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
         n8n: konfig.n8n ? { host: konfig.n8n.host, extern: konfig.n8n.extern } : null,
       });
     }
+    // Alles ausser dem Status: nie von einer fremden Webseite aus, auch lesend nicht (der Aufruf kann das Sprachmodell ansprechen).
+    // Ein Browser schickt von fremden Seiten "Origin" oder "Sec-Fetch-Site"; Werkzeuge wie curl oder n8n schicken beides nicht.
+    const herkunft = anfrage.headers.origin;
+    const fetchSite = anfrage.headers['sec-fetch-site'];
+    if ((herkunft && herkunft !== `http://${host}`) || (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none')) return json(403, { fehler: 'herkunft' });
     if (pfad === '/api/modelle' && anfrage.method === 'GET') {
       if (!konfig.modell) return json(403, { fehler: 'kein_modell' });
       try {
@@ -114,14 +125,14 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     }
     if (anfrage.method !== 'POST') return json(404, { fehler: 'unbekannt' });
 
-    // Schreibende Aufrufe: nur als JSON und nie von einer fremden Webseite aus.
-    // Ein Browser schickt von fremden Seiten immer "Origin"; Werkzeuge wie curl oder n8n schicken keinen.
-    const herkunft = anfrage.headers.origin;
-    const fetchSite = anfrage.headers['sec-fetch-site'];
-    if ((herkunft && herkunft !== `http://${host}`) || (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none')) return json(403, { fehler: 'herkunft' });
+    // Schreibende Aufrufe nur als JSON: ein Formular einer fremden Seite kann diesen Typ nicht senden.
     if (!/^application\/json\b/i.test(anfrage.headers['content-type'] ?? '')) return json(415, { fehler: 'nur_json' });
     let daten;
-    try { daten = await koerper(anfrage); } catch (f) { return json(f.status ?? 400, { fehler: f.message }); }
+    try { daten = await koerper(anfrage); } catch (f) {
+      // Zu gross: die Verbindung enthaelt noch ungelesene Daten und wird deshalb nicht weiterverwendet.
+      if (f.status === 413) { antwort.setHeader('Connection', 'close'); json(413, { fehler: 'zu_gross' }); anfrage.destroy(); return; }
+      return json(400, { fehler: 'kein_json' });
+    }
 
     if (pfad === '/api/pruefen' || pfad === '/api/bpmn' || pfad === '/api/steckbrief') {
       if (!kern) return json(503, { fehler: 'kern_fehlt' });
@@ -147,9 +158,14 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
           body: JSON.stringify({ model: modell, messages: nachrichten.map((n) => ({ role: n.role, content: n.content })), stream: true, temperature: 0.2 }),
         });
       } catch (f) { return json(502, { fehler: 'nicht_erreichbar', text: String(f?.cause?.code ?? f?.name ?? '') }); }
-      if (!oben.ok || !oben.body) return json(502, { fehler: 'modell', status: oben.status, text: (await oben.text().catch(() => '')).slice(0, 300) });
+      if (!oben.ok || !oben.body) {
+        // Der Fehlertext des Anbieters kann den Schluessel wiederholen: er bleibt auf der Konsole dieses Rechners, geschwaerzt.
+        const grund = (await oben.text().catch(() => '')).slice(0, 300);
+        console.error(`Sprachmodell antwortet mit ${oben.status}: ${schwaerze(grund)}`);
+        return json(502, { fehler: 'modell', status: oben.status });
+      }
       antwort.writeHead(200, { ...KOPFZEILEN, 'Content-Type': 'text/event-stream; charset=utf-8' });
-      try { for await (const teil of oben.body) antwort.write(teil); } catch { /* Abbruch durch den Nutzer oder das Modell */ }
+      try { for await (const teil of oben.body) if (!antwort.write(teil)) await once(antwort, 'drain', { signal: abbruch.signal }); } catch { /* Abbruch durch den Nutzer oder das Modell */ }
       return antwort.end();
     }
 
@@ -166,6 +182,7 @@ export async function starte(port = 4780, konfig = ladeKonfig()) {
     return json(404, { fehler: 'unbekannt' });
   }
 
+  const schwaerze = (text) => (konfig.modell?.schluessel ? text.split(konfig.modell.schluessel).join('***') : text).replace(/(Bearer\s+)\S+/gi, '$1***');
   const kopfOben = () => (konfig.modell.schluessel ? { Authorization: `Bearer ${konfig.modell.schluessel}` } : {});
 
   return new Promise((ok, fehler) => {

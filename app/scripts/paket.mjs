@@ -43,7 +43,8 @@ pruefe(!/sk-[A-Za-z0-9]{8,}/.test(text('werkbank.config.beispiel.json')), 'Beisp
 async function mitServer(befehl, argumente, port, tu) {
   const p = spawn(befehl, argumente, { cwd: wurzel, env: { PATH: process.env.PATH, PORT: String(port) } });
   try {
-    await new Promise((ok, nein) => { p.stdout.on('data', (d) => String(d).includes('laeuft') && ok()); p.on('exit', (c) => nein(new Error(`${befehl} endet mit ${c}`))); setTimeout(() => nein(new Error(`${befehl} startet nicht`)), 10000); });
+    let uhr;
+    try { await new Promise((ok, nein) => { p.stdout.on('data', (d) => String(d).includes('laeuft') && ok()); p.on('exit', (c) => nein(new Error(`${befehl} endet mit ${c}`))); uhr = setTimeout(() => nein(new Error(`${befehl} startet nicht`)), 10000); }); } finally { clearTimeout(uhr); }
     await tu(`http://127.0.0.1:${port}`);
   } catch (f) { fehler.push(String(f.message ?? f)); } finally { p.kill(); }
 }

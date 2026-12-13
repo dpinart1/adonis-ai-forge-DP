@@ -30,6 +30,7 @@ createInterface({ input: process.stdin }).on('line', (zeile) => {
   if (!zeile.trim()) return;
   let n;
   try { n = JSON.parse(zeile); } catch { return sende({ id: null, error: { code: -32700, message: 'Parse error' } }); }
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return sende({ id: null, error: { code: -32600, message: 'Invalid Request' } });
   if (n.id === undefined || n.id === null) return; // Benachrichtigung: keine Antwort
   const ok = (result) => sende({ id: n.id, result });
   switch (n.method) {

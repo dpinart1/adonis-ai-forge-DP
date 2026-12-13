@@ -196,6 +196,10 @@ export function erzeuge(p: Prozess): string {
       // Schleife: oben um die Zeile herum zurueck
       const yk = Math.min(a.cy, b.cy) - ZEILE / 2 + 10;
       kante(f.id, [{ x: a.cx, y: a.y }, { x: a.cx, y: yk }, { x: b.cx, y: yk }, { x: b.cx, y: b.y }], a, b);
+    } else if (a.cy === b.cy && !frei(a.cy, a.spalte, b.spalte)) {
+      // Gleiche Zeile, aber Schritte dazwischen: oben herum statt mitten durch
+      const yk = a.cy - ZEILE / 2 + 10;
+      kante(f.id, [{ x: a.cx, y: a.y }, { x: a.cx, y: yk }, { x: b.cx, y: yk }, { x: b.cx, y: b.y }], a, b);
     } else if (a.cy === b.cy) {
       kante(f.id, [rechts, links], a, b);
     } else if (istGateway(a)) {

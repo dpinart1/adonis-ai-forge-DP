@@ -29,6 +29,8 @@ let elemente = 0;
 let xml = '';
 let prozess: Prozess | null = null;
 let hinweise: Befund[] = [];
+// Der Hinweiskasten laesst sich schliessen; die Befunde selbst bleiben fuer Tafel und Qualitaetsurteil bestehen.
+let hinweiseZu = false;
 // Bei einer geladenen BPMN-Datei bleibt ihr eigenes Layout stehen, bis der Prozess geaendert wird.
 // Solange gilt die Zuordnung ihrer Element-IDs zu den Schritten des Prozess-JSON.
 let originalIds: Map<string, Bezug> | null = null;
@@ -38,6 +40,8 @@ let verlauf: Prozess[] = [];
 let analyse: Analyse | null = null;
 let analyseHinweise: Befund[] = [];
 let analyseFehler = '';
+// Die Analyse, wie sie geliefert wurde (analyse-json/1): so geht sie unveraendert an n8n.
+let analyseRoh: unknown = null;
 let sicht: 'ist' | 'soll' = 'ist';
 // Betriebsart und Verbindungen meldet der Server; ohne Antwort gilt enterprise ohne Sprachmodell.
 let status: Status = OHNE;
@@ -120,12 +124,13 @@ const befundText = (b: Befund): string => t(`pruef.${b.code}`, b.werte);
 
 function zeichneHinweise(): void {
   const ziel = nach('hinweise');
-  ziel.hidden = hinweise.length === 0;
-  if (!hinweise.length) return;
-  ziel.replaceChildren(h('details', {},
-    h('summary', {}, t('modell.hinweise', { anzahl: hinweise.length }),
-      h('button', { class: 'knopf', type: 'button', onclick: () => { hinweise = []; zeichneHinweise(); } }, t('modell.hinweise_zu'))),
-    h('ul', { class: 'befunde' }, ...hinweise.map((b) => h('li', {}, befundText(b))))));
+  const offen = hinweise.length > 0 && !hinweiseZu;
+  ziel.hidden = !offen;
+  ziel.replaceChildren(
+    ...(offen ? [h('details', {},
+      h('summary', {}, t('modell.hinweise', { anzahl: hinweise.length }),
+        h('button', { class: 'knopf', type: 'button', onclick: () => { hinweiseZu = true; zeichneHinweise(); } }, t('modell.hinweise_zu'))),
+      h('ul', { class: 'befunde' }, ...hinweise.map((b) => h('li', {}, befundText(b)))))] : []));
 }
 
 function knoepfe(): void {
@@ -143,20 +148,21 @@ async function ladeDatei(datei: File): Promise<void> {
   await ladeInhalt(datei.name, inhalt);
 }
 /** Laedt Prozessbeschreibung, BPMN oder Analyse aus Text: aus einer Datei, der Zwischenablage oder vom Assistenten. */
-async function ladeInhalt(name: string, text: string, wechsle = true): Promise<void> {
+async function ladeInhalt(name: string, text: string, wechsle = true, alsAenderung = false): Promise<boolean> {
   const datei = { name };
   const fehler = nach('fehler');
-  const zeigeFehler = (text: string, befunde: Befund[] = []) => {
+  const zeigeFehler = (text: string, befunde: Befund[] = []): false => {
     nach('fehler-text').textContent = text;
     nach('fehler-liste').replaceChildren(...befunde.map((b) => h('li', {}, befundText(b))));
     fehler.hidden = false; nach('leer').hidden = true;
     dateiname = ''; elemente = 0; xml = ''; prozess = null; hinweise = []; originalIds = null; verlauf = []; bearbeitenFehler = [];
-    analyse = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
+    analyse = null; analyseRoh = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
     // Der Fehler steht auf der Modellseite; wer von einer anderen Seite aus laedt, muss ihn dort zu sehen bekommen.
     knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeigeSeite(wechsle ? 'modell' : seite);
+    return false;
   };
   const endung = /\.([a-z0-9]+)$/i.exec(datei.name)?.[1]?.toLowerCase() ?? '';
-  if (!['bpmn', 'xml', 'md', 'json', 'txt'].includes(endung)) { zeigeFehler(t('modell.fehler_typ', { name: datei.name })); return; }
+  if (!['bpmn', 'xml', 'md', 'json', 'txt'].includes(endung)) return zeigeFehler(t('modell.fehler_typ', { name: datei.name }));
   try {
     let inhalt = text;
     let neuerProzess: Prozess | null = null;
@@ -166,10 +172,10 @@ async function ladeInhalt(name: string, text: string, wechsle = true): Promise<v
     if (!istBpmn) {
       // Prozessbeschreibung: JSON herausloesen, pruefen, BPMN berechnen
       const gelesen = leseText(inhalt);
-      if ('roh' in gelesen && istAnalyse(gelesen.roh)) { await ladeAnalyse(gelesen.roh, datei.name, wechsle); return; }
+      if ('roh' in gelesen && istAnalyse(gelesen.roh)) return ladeAnalyse(gelesen.roh, datei.name, wechsle);
       const ergebnis = 'roh' in gelesen ? pruefeProzess(gelesen.roh) : { prozess: null, befunde: [gelesen] };
       const fehlerListe = ergebnis.befunde.filter((b) => b.art === 'fehler');
-      if (!ergebnis.prozess) { zeigeFehler(t('modell.fehler_prozess', { name: datei.name, anzahl: fehlerListe.length }), fehlerListe); return; }
+      if (!ergebnis.prozess) return zeigeFehler(t('modell.fehler_prozess', { name: datei.name, anzahl: fehlerListe.length }), fehlerListe);
       neuerProzess = ergebnis.prozess;
       neueHinweise = ergebnis.befunde;
       inhalt = erzeuge(neuerProzess);
@@ -187,15 +193,18 @@ async function ladeInhalt(name: string, text: string, wechsle = true): Promise<v
         } else neueHinweise = nurAnsicht(geprueft.befunde.filter((b) => b.art === 'fehler'));
       } catch { neueHinweise = nurAnsicht([]); }
     }
-    dateiname = datei.name; elemente = ergebnis.elemente; xml = inhalt; prozess = neuerProzess; hinweise = neueHinweise;
-    originalIds = neueIds; verlauf = []; bearbeitenFehler = [];
-    analyse = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
+    // Ein Ergebnis des Assistenten ist eine Aenderung am Arbeitsstand: der bisherige Prozess bleibt ueber "Rueckgaengig" erreichbar.
+    verlauf = alsAenderung && prozess && neuerProzess ? [...verlauf, prozess] : [];
+    dateiname = datei.name; elemente = ergebnis.elemente; xml = inhalt; prozess = neuerProzess; hinweise = neueHinweise; hinweiseZu = false;
+    originalIds = neueIds; bearbeitenFehler = [];
+    analyse = null; analyseRoh = null; analyseHinweise = []; analyseFehler = ''; sicht = 'ist';
     fehler.hidden = true; nach('leer').hidden = true;
     nachLaden();
     knoepfe(); zeichneHinweise(); zeichneSicht(); zeichneAnalyse(); zeichneDetail();
     zeigeSeite(wechsle ? 'modell' : seite);
+    return true;
   } catch (grund) {
-    zeigeFehler(t('modell.fehler_datei', { name: datei.name, grund: grund instanceof Error ? grund.message : String(grund) }));
+    return zeigeFehler(t('modell.fehler_datei', { name: datei.name, grund: grund instanceof Error ? grund.message : String(grund) }));
   }
 }
 
@@ -274,14 +283,15 @@ function zeichneSicht(): void {
     : [h('span', { class: 'punkt befund' }), t('analyse.legende_befund')]));
 }
 
-async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<void> {
-  if (!prozess) { analyseFehler = t('analyse.fehler_ohne_prozess', { name }); zeichneAnalyse(); zeigeSeite('analyse'); return; }
+async function ladeAnalyse(roh: unknown, name: string, wechsle = true): Promise<boolean> {
+  if (!prozess) { analyseFehler = t('analyse.fehler_ohne_prozess', { name }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
   const geprueft = pruefeAnalyse(roh, prozess);
-  if (!geprueft.analyse) { analyseFehler = t('analyse.fehler_datei', { name, grund: geprueft.befunde.map(befundText).join(' ') }); zeichneAnalyse(); zeigeSeite('analyse'); return; }
-  analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
+  if (!geprueft.analyse) { analyseFehler = t('analyse.fehler_datei', { name, grund: geprueft.befunde.map(befundText).join(' ') }); zeichneAnalyse(); zeigeSeite('analyse'); return false; }
+  analyseRoh = roh; analyse = geprueft.analyse; analyseHinweise = geprueft.befunde; analyseFehler = '';
   await zeigeSicht('ist');
   zeichneAnalyse();
   zeigeSeite(wechsle ? 'analyse' : seite);
+  return true;
 }
 
 async function erstelleReport(): Promise<void> {
@@ -359,7 +369,7 @@ async function uebernimm(neu: Prozess, danach?: Bezug, alsRueckschritt = false):
   const geprueft = pruefeProzess(alsRoh(neu));
   if (!geprueft.prozess) { bearbeitenFehler = geprueft.befunde.filter((b) => b.art === 'fehler'); zeichneDetail(); return; }
   if (prozess && !alsRueckschritt) verlauf.push(prozess);
-  prozess = geprueft.prozess; hinweise = geprueft.befunde; bearbeitenFehler = []; originalIds = null;
+  prozess = geprueft.prozess; hinweise = geprueft.befunde; hinweiseZu = false; bearbeitenFehler = []; originalIds = null;
   xml = erzeuge(prozess);
   elemente = (await modell.lade(xml, diagrammFarben(), markenIst())).elemente;
   nachLaden();
@@ -574,7 +584,8 @@ function naechsterTreffer(): void {
 /** Titelzeile ueber dem Diagramm und Tafel darunter; beides folgt dem gerade gezeigten Prozess. */
 function zeichneRahmen(): void {
   const p = gezeigt();
-  const befunde: Befund[] = p ? [...(sicht === 'ist' ? hinweise : []), ...pruefeRegeln(p)] : [];
+  // Das Urteil gilt dem gezeigten Prozess: fuer den Soll-Prozess wird eigens geprueft.
+  const befunde: Befund[] = p ? [...(sicht === 'ist' ? hinweise : pruefeProzess(alsRoh(p)).befunde.filter((b) => b.art === 'hinweis')), ...pruefeRegeln(p)] : [];
   nach('titelzeile').hidden = !xml;
   nach('prozessname').textContent = p?.name ?? dateiname;
   const marke = (text: string, klasse = '') => h('span', { class: `marke-chip ${klasse}` }, text);
@@ -612,7 +623,7 @@ function zeichneVerbindungen(): void {
 }
 function zeichneN8nSeite(): void {
   const p = gezeigt();
-  zeichneN8n(nach('n8n-inhalt'), status, { name: p?.name ?? '', prozess: p ? () => alsRoh(p) : null, analyse: analyse ? () => analyse : null });
+  zeichneN8n(nach('n8n-inhalt'), status, { name: p?.name ?? '', prozess: p ? () => alsRoh(p) : null, analyse: analyse && analyseRoh ? () => analyseRoh : null });
 }
 
 // ---------- Start ----------
@@ -650,8 +661,8 @@ function zeichneDaten(): void {
   const uebernimmText = () => {
     const text = eingefuegt.trim();
     if (!text) return;
-    eingefuegt = '';
-    void ladeInhalt(text.startsWith('<') ? 'eingefuegt.bpmn' : 'eingefuegt.md', text);
+    // Das Feld leert sich erst, wenn der Text geladen ist: ein Fehlgriff kostet die Eingabe nicht.
+    void ladeInhalt(text.startsWith('<') ? 'eingefuegt.bpmn' : 'eingefuegt.md', text).then((ok) => { if (ok) { eingefuegt = ''; zeichneDaten(); } });
   };
   nach('daten-inhalt').replaceChildren(
     h('div', { class: 'kachel' }, h('h2', {}, t('daten.import')), h('p', {}, t('daten.import_text')),
@@ -673,7 +684,7 @@ function zeichneDaten(): void {
 // ---------- Assistent ----------
 const assistent = erstelleAssistent(nach('assistent-inhalt'), {
   status: () => status, prozess: () => prozess, befundText,
-  uebernimm: (name, markdown) => ladeInhalt(name, markdown, false),
+  uebernimm: async (name, markdown) => { await ladeInhalt(name, markdown, false, true); },
   speichere: (name, markdown) => herunterladen(markdown, 'text/markdown', name),
   zurSeite: (name) => zeigeSeite(name),
 });

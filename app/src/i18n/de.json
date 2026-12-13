@@ -182,10 +182,12 @@
     "regel_name_doppelt": "Der Name „{name}“ kommt zweimal vor ({anderer} und {schritt}). Gleiche Namen sollen denselben Schritt meinen.",
     "regel_abkuerzung": "Schritt {schritt} verwendet die Abkürzung {kurz}, ohne sie in der Beschreibung zu erklären.",
     "regel_personendaten": "Schritt {schritt} enthält vermutlich personenbezogene Daten ({art}). Ein Prozessmodell nennt Rollen, keine Personen.",
-    "regel_parallel_offen": "In „{pool}“ stehen {teilt} parallele Teilungen {fuehrt} Zusammenführungen gegenüber. Jeder parallele Zweig sollte wieder zusammengeführt werden.",
+    "regel_parallel_offen": "In „{pool}“ stehen {teilt} parallele Teilungen {fuehrt} Zusammenführungen gegenüber. Prüfe, ob die parallelen Wege wieder zusammengeführt werden sollen.",
     "regel_gross": "Der Prozess hat {anzahl} Aufgaben. Ab etwa 30 lohnt es sich, Abschnitte in eigene Prozesse auszulagern.",
     "regel_ohne_zweck": "Dem Prozess fehlt die Zusammenfassung mit Zweck, Auslöser und Ergebnis.",
-    "analyse_ohne_prozess": "Für eine Analyse muss zuerst der Prozess geladen sein."
+    "analyse_ohne_prozess": "Für eine Analyse muss zuerst der Prozess geladen sein.",
+    "regel_parallel_wartet": "In „{pool}“ stehen {fuehrt} parallele Zusammenführungen nur {teilt} Teilungen gegenüber. Eine Zusammenführung wartet auf alle eingehenden Wege; kommt einer nie an, bleibt der Ablauf dort stehen.",
+    "json_offen": "Der JSON-Block ist nicht abgeschlossen: Die Ausgabe wurde vorzeitig abgebrochen."
   },
   "bearbeiten": {
     "titel": "Bearbeiten",
@@ -448,7 +450,9 @@
     "anhang_weg": "entfernen",
     "stopp": "Stopp",
     "senden": "Senden",
-    "anhaengen": "Unterlage anhängen"
+    "anhaengen": "Unterlage anhängen",
+    "zu_gross": "Die Nachricht ist mit ihren Unterlagen zu groß für eine Anfrage und wurde nicht gesendet. Hänge weniger oder kürzere Unterlagen an.",
+    "abgeschnitten": "Das Modell hat die Antwort wegen seiner Längengrenze abgeschnitten; das Ergebnis ist unvollständig und wurde nicht übernommen. Wähle ein Modell mit größerer Ausgabelänge oder teile den Prozess auf."
   },
   "start": {
     "titel": "In fünf Schritten vom erzählten Ablauf zum geprüften Modell",

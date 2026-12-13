@@ -34,7 +34,15 @@ const oben = createServer((a, r) => {
     anfragen.push({ auth: a.headers.authorization ?? '', ...daten });
     const letzte = daten.messages.at(-1).content;
     if (letzte.includes('Modellfehler')) { r.writeHead(500); return r.end('kaputt'); }
-    const text = letzte.startsWith('PRÜFUNG:') ? `Korrigiert.\n\n${gut}`
+    if (letzte.includes('langsam')) {
+      // Antwort in zwei Teilen mit Pause: der erste Teil muss schon waehrend des Schreibens zu sehen sein
+      r.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      r.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Erster Teil. ' } }] })}\n\n`);
+      setTimeout(() => { r.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Zweiter Teil.' } }] })}\n\ndata: [DONE]\n\n`); }, 1500);
+      return;
+    }
+    const text = letzte.includes('Umbenennen') ? gut.replace('"name": "Wohngeld beantragen"', '"name": "Wohngeld neu"')
+      : letzte.startsWith('PRÜFUNG:') ? `Korrigiert.\n\n${gut}`
       : letzte.includes('fertig') ? kaputt
       : letzte.includes('Analysiere') ? analyse
       : letzte.includes('UNTERLAGE') ? 'Ich habe die Unterlage gelesen. **Wer** gibt den Antrag frei?'
@@ -114,6 +122,18 @@ try {
   await seite.locator('.ergebnis button').first().click();
   pruefe(await seite.isVisible('#seite-modell') && await seite.textContent('#prozessname') === 'Wohngeld beantragen' && await seite.locator('#leinwand .djs-shape').count() > 20, 'Ergebnis des Assistenten steht nicht im Modell');
 
+  // Weg D: das Ergebnis ersetzt den Arbeitsstand, der vorige Prozess bleibt ueber "Rueckgaengig" erreichbar (Befund F4)
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.click('#weg button[data-wert="aendern"]');
+  await seite.fill('#chat-eingabe', 'Umbenennen in Wohngeld neu.');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => document.querySelectorAll('.ergebnis').length === 2);
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  pruefe(await seite.textContent('#prozessname') === 'Wohngeld neu' && await seite.isEnabled('#rueckgaengig'), 'Aenderung durch den Assistenten ist nicht geladen oder nicht rueckgaengig zu machen');
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen').catch(() => {});
+  pruefe(await seite.textContent('#prozessname') === 'Wohngeld beantragen', 'Rueckgaengig stellt den Prozess vor der Aenderung des Assistenten nicht wieder her');
+
   // Weg C: Analyse des geladenen Prozesses
   await seite.click('.menue-punkt[data-seite="analyse"]');
   pruefe(await seite.isVisible('#analyse-assistent'), 'Analyse mit dem Assistenten wird nicht angeboten');
@@ -148,6 +168,15 @@ try {
   await seite.click('#chat-senden');
   await seite.waitForSelector('.nachricht .fehlertext');
   pruefe((await seite.innerText('.nachricht .fehlertext')).includes('nicht geantwortet') && await seite.isEnabled('#chat-senden'), 'Fehler des Modells wird nicht gemeldet oder sperrt die Eingabe');
+  pruefe(!(await seite.innerText('#chat-verlauf')).includes('kaputt'), 'Fehlertext des Anbieters steht im Gespraech');
+  // Nach dem Fehler: die leere Antwort geht nicht erneut an das Modell, und die naechste Antwort erscheint schon waehrend des Schreibens
+  await seite.fill('#chat-eingabe', 'Bitte langsam antworten.');
+  await seite.click('#chat-senden');
+  await seite.waitForFunction(() => [...document.querySelectorAll('.nachricht.modell .text')].at(-1)?.textContent.includes('Erster Teil'), null, { timeout: 1200 }).catch(() => {});
+  pruefe(await seite.locator('#chat-schreibt').count() === 1 && (await seite.locator('.nachricht.modell .text').last().innerText()).includes('Erster Teil'), 'Antwort erscheint nicht waehrend des Schreibens');
+  await seite.waitForFunction(() => !document.getElementById('chat-schreibt'));
+  pruefe((await seite.locator('.nachricht.modell .text').last().innerText()).includes('Zweiter Teil'), 'Antwort ist nach dem Strom unvollstaendig');
+  pruefe(anfragen.at(-1).messages.every((n) => n.content.trim() !== ''), 'Leere Antwort nach einem Fehler geht erneut an das Modell');
 
   // n8n: Prozess an den hinterlegten Webhook
   await seite.click('.menue-punkt[data-seite="n8n"]');
@@ -157,7 +186,7 @@ try {
   await seite.click('#n8n-analyse');
   await seite.waitForFunction(() => document.getElementById('n8n-meldung').textContent.includes('Gesendet'));
   await seite.waitForTimeout(200);
-  pruefe(webhook.length === 2 && webhook[1].art === 'analyse' && Array.isArray(webhook[1].inhalt.befunde), 'n8n erhaelt die Analyse nicht');
+  pruefe(webhook.length === 2 && webhook[1].art === 'analyse' && Array.isArray(webhook[1].inhalt.befunde) && webhook[1].inhalt.format === 'analyse-json/1', 'n8n erhaelt die Analyse nicht im Format analyse-json/1');
 
   pruefe(konsole.filter((k) => !k.includes('502')).length === 0, `Konsolenfehler: ${konsole.slice(0, 3).join(' | ')}`);
   pruefe(fremd.length === 0, `Anfragen des Browsers nach aussen: ${fremd.slice(0, 3).join(', ')}`);

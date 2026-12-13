@@ -122,13 +122,17 @@ export function kennzahlen(p: Prozess): Kennzahlen {
   // Schleife: eine Kante fuehrt zu einem Schritt zurueck, der auf dem aktuellen Weg schon liegt.
   let schleifen = 0;
   const zustand = new Map<string, 1 | 2>();
-  const gehe = (id: string): void => {
-    zustand.set(id, 1);
-    for (const k of nachId.get(id)!.weiter) {
+  // Ohne Rekursion: eine sehr lange Kette darf den Aufrufstapel nicht sprengen.
+  const gehe = (start: string): void => {
+    const stapel: { id: string; i: number }[] = [{ id: start, i: 0 }];
+    zustand.set(start, 1);
+    while (stapel.length) {
+      const oben = stapel[stapel.length - 1];
+      const k = nachId.get(oben.id)!.weiter[oben.i++];
+      if (!k) { zustand.set(oben.id, 2); stapel.pop(); continue; }
       const z = zustand.get(k.zu);
-      if (z === 1) schleifen++; else if (!z) gehe(k.zu);
+      if (z === 1) schleifen++; else if (!z) { zustand.set(k.zu, 1); stapel.push({ id: k.zu, i: 0 }); }
     }
-    zustand.set(id, 2);
   };
   for (const s of p.schritte) if (!zustand.has(s.id)) gehe(s.id);
   const systeme = new Set(aufgaben.map(systemVon).filter(Boolean).map((x) => x.toLowerCase()));

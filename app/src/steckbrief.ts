@@ -5,11 +5,15 @@ import type { Prozess, Schritt } from './prozess';
 import { kennzahlen, type Kennzahlen } from './analyse';
 
 type T = (schluessel: string, werte?: Record<string, string | number>) => string;
-const zelle = (w: string): string => (w.trim() || 'nn').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+/** Text aus dem Modell als reiner Text: nichts davon darf im Betrachter als Markdown, Link, Bild oder HTML wirken. */
+const roh = (w: string): string => w.replace(/\\/g, '\\\\').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/[[\]`]/g, '\\$&').replace(/^(\s*)([#+-]|\d+[.)])/gm, '$1\\$2');
+const zeile = (w: string): string => roh(w.replace(/\s*\n\s*/g, ' ').trim());
+const zelle = (w: string): string => (zeile(w) || 'nn').replace(/\|/g, '\\|');
 const tabelle = (kopf: string[], zeilen: string[][]): string =>
   [`| ${kopf.join(' | ')} |`, `| ${kopf.map(() => '---').join(' | ')} |`, ...zeilen.map((z) => `| ${z.map(zelle).join(' | ')} |`)].join('\n');
 export const SYSTEM = /^(system|it-system|anwendung|tool|werkzeug)$/i;
-export const systemVon = (s: Schritt): string => Object.entries(s.merkmale).find(([k]) => SYSTEM.test(k))?.[1] ?? '';
+export const systemVon = (s: Schritt): string => Object.entries(s.merkmale).find(([k]) => SYSTEM.test(k.trim()))?.[1].trim() ?? '';
 
 export function steckbrief(p: Prozess, t: T, stand: string, offen: string[] = []): string {
   const pool = (id: string) => p.pools.find((x) => x.id === id);
@@ -21,14 +25,14 @@ export function steckbrief(p: Prozess, t: T, stand: string, offen: string[] = []
   const systeme = new Map<string, string[]>();
   for (const s of p.schritte) { const sys = systemVon(s); if (sys) systeme.set(sys, [...(systeme.get(sys) ?? []), s.id]); }
   const teile = [
-    `# ${t('steckbrief.titel', { prozess: p.name })}`, '',
+    `# ${t('steckbrief.titel', { prozess: zeile(p.name) })}`, '',
     `## A ${t('steckbrief.stammdaten')}`,
     tabelle([t('steckbrief.feld'), t('steckbrief.wert')], [
       [t('steckbrief.prozessname'), p.name], [t('steckbrief.stand'), stand], [t('steckbrief.status'), t('steckbrief.entwurf')],
       [t('steckbrief.eigner'), ''], [t('steckbrief.umfang'), t('detail.umfang_text', { pools: p.pools.length, schritte: p.schritte.length, nachrichten: p.nachrichten.length })],
       ...(['aufgaben', 'uebergaben', 'entscheidungen', 'schleifen', 'systeme'] as const).map((z) => [t(`analyse.kz_${z}`), String(k[z])]),
     ]), '',
-    `## B ${t('steckbrief.zweck')}`, p.zusammenfassung || 'nn', '',
+    `## B ${t('steckbrief.zweck')}`, roh(p.zusammenfassung) || 'nn', '',
     `## C ${t('steckbrief.ausloeser')}`,
     tabelle(['ID', t('steckbrief.bezeichnung'), 'Pool', t('steckbrief.art')],
       p.schritte.filter((s) => s.typ === 'start' || s.typ === 'ende').map((s) => [s.id, s.name, pool(s.pool)?.name ?? '', typ(s)])), '',
@@ -41,7 +45,7 @@ export function steckbrief(p: Prozess, t: T, stand: string, offen: string[] = []
     `### ${t('steckbrief.details')}`,
     tabelle(['ID', t('detail.beschreibung'), 'System', t('bearbeiten.merkmale')],
       p.schritte.filter((s) => s.typ === 'aufgabe').map((s) => [s.id, s.beschreibung, systemVon(s) || '–',
-        Object.entries(s.merkmale).filter(([m]) => !SYSTEM.test(m)).map(([m, v]) => `${m}: ${v}`).join('; ') || '–'])), '',
+        Object.entries(s.merkmale).filter(([m]) => !SYSTEM.test(m.trim())).map(([m, v]) => `${m}: ${v}`).join('; ') || '–'])), '',
     `## F ${t('steckbrief.logik')}`,
     tabelle(['ID', t('bearbeiten.typ'), t('steckbrief.frage'), t('steckbrief.ausgaenge')],
       p.schritte.filter((s) => s.typ === 'entscheidung' || s.typ === 'parallel').map((s) =>
@@ -51,7 +55,7 @@ export function steckbrief(p: Prozess, t: T, stand: string, offen: string[] = []
     `## I ${t('steckbrief.systeme')}`,
     tabelle(['System', t('steckbrief.schritte')], [...systeme].map(([sys, ids]) => [sys, ids.join('; ')])), '',
     `## O ${t('steckbrief.offen')}`,
-    offen.length ? offen.map((o) => `- ${o}`).join('\n') : 'nn', '',
+    offen.length ? offen.map((o) => `- ${zeile(o)}`).join('\n') : 'nn', '',
     `_${t('steckbrief.fuss')}_`, '',
   ];
   return teile.join('\n');

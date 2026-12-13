@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 // @ts-expect-error reine JS-Module ohne Typen
 import { baueKern } from '../scripts/kern-bau.mjs';
 // @ts-expect-error reine JS-Module ohne Typen
-import { ladeKonfig, starte } from '../server/server.mjs';
+import { istLokal, ladeKonfig, starte } from '../server/server.mjs';
+// @ts-expect-error gebuendelter Rechenkern ohne Typen
+const kern = () => import('../server/kern.mjs');
 
 const wohngeld = readFileSync(new URL('./faelle/wohngeld_beantragen.md', import.meta.url), 'utf8');
 const analyse = readFileSync(new URL('./faelle/wohngeld_beantragen_analyse.md', import.meta.url), 'utf8');
@@ -139,12 +141,64 @@ describe('Betriebsart home', () => {
     const r = await post(H, '/api/chat', { nachrichten: [{ role: 'user', content: 'u' }], modell: 'kaputt' });
     expect(r.status).toBe(502); expect((await r.json()).status).toBe(500);
   });
+  it('reicht den Fehlertext des Modells nicht an den Browser weiter (er kann den Schluessel wiederholen)', async () => {
+    const r = await post(H, '/api/chat', { nachrichten: [{ role: 'user', content: 'u' }], modell: 'kaputt' });
+    const roh = await r.text();
+    expect(roh).not.toContain('sk-geheim'); expect(roh).not.toContain('ungueltig');
+    expect(JSON.parse(roh)).toEqual({ fehler: 'modell', status: 500 });
+  });
+  it('spricht das Modell auch lesend nicht im Auftrag einer fremden Seite an', async () => {
+    const vorher = gesehen.length;
+    expect((await fetch(`${H}/api/modelle`, { headers: { Origin: 'https://boese.example' } })).status).toBe(403);
+    expect((await fetch(`${H}/api/modelle`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+    expect(gesehen.length).toBe(vorher);
+    expect((await fetch(`${H}/api/status`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(200);
+  });
   it('schickt an n8n nur an den hinterlegten Webhook', async () => {
     const r = await post(H, '/api/n8n', { art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 }, webhook: 'https://boese.example' });
     expect(await r.json()).toEqual({ ok: true, status: 200 });
     expect(gesehen.at(-1)).toMatchObject({ url: '/webhook/x', body: { quelle: 'bpmn-werkbank', art: 'prozess', name: 'Wohngeld', inhalt: { a: 1 } } });
     expect(gesehen.at(-1)!.body.webhook).toBeUndefined();
   });
+});
+
+describe('Haertung nach dem Review', () => {
+  it('haelt nur echte Loopback-Adressen fuer lokal', () => {
+    for (const lokal of ['localhost', '127.0.0.1', '127.8.9.10', '[::1]']) expect(istLokal(lokal)).toBe(true);
+    for (const fremd of ['127.evil.com', '127.0.0.1.nip.io', 'localhost.evil.com', '0.0.0.0', '128.0.0.1']) expect(istLokal(fremd)).toBe(false);
+    const k = ladeKonfig(konfigDatei({ modus: 'home', modell: { adresse: 'http://127.0.0.1.nip.io/v1', schluessel: 'sk-x' } }));
+    expect(k.modell).toBeNull(); expect(k.fehler.join(' ')).toContain('nur https');
+  });
+  it('zitiert bei kaputter Konfiguration keinen Dateiinhalt', async () => {
+    const k = ladeKonfig(konfigDatei('{"modus":"home","modell":{"schluessel":sk-GEHEIM-123456}}'));
+    expect(k.modus).toBe('enterprise');
+    expect(k.fehler).toHaveLength(1); expect(k.fehler[0]).not.toMatch(/GEHEIM|sk-|hluessel/);
+    const s = await starte(0, k);
+    try { expect(await (await fetch(`http://127.0.0.1:${portVon(s)}/api/status`)).text()).not.toMatch(/GEHEIM/); } finally { s.close(); }
+  });
+  it('bleibt nach einer zu grossen Anfrage erreichbar', async () => {
+    const r = await post(E, '/api/pruefen', { text: 'x'.repeat(2 * 1024 * 1024 + 10) });
+    expect(r.status).toBe(413); expect(r.headers.get('connection')).toBe('close');
+    expect((await fetch(`${E}/api/status`)).status).toBe(200);
+  });
+  it('prueft auch praeparierte Riesentexte und sehr lange Ketten zuegig', async () => {
+    const k = await kern();
+    const roh = (schritte: unknown[]) => JSON.stringify({ format: 'prozess-json/1', name: 'P', zusammenfassung: 'z', pools: [{ id: 'o', name: 'O', lanes: [{ id: 'l', name: 'L' }] }], schritte });
+    const lang = roh([{ id: 's', typ: 'start', name: 'Start da', lane: 'l', weiter: ['a'] },
+      { id: 'a', typ: 'aufgabe', name: 'Antrag pruefen', lane: 'l', beschreibung: 'a'.repeat(300_000), weiter: ['e'] }, { id: 'e', typ: 'ende', name: 'Ende da', lane: 'l' }]);
+    let t0 = Date.now();
+    expect(k.pruefeProzess(lang).ok).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    const n = 8000;
+    const kette = roh([{ id: 's', typ: 'start', name: 'Start da', lane: 'l', weiter: ['a0'] },
+      ...Array.from({ length: n }, (_, i) => ({ id: `a${i}`, typ: 'aufgabe', name: `Schritt Nummer ${i}`, lane: 'l', beschreibung: 'b', weiter: [i === n - 1 ? 'e' : `a${i + 1}`] })),
+      { id: 'e', typ: 'ende', name: 'Ende da', lane: 'l' }]);
+    t0 = Date.now();
+    expect(k.steckbriefText(kette).ok).toBe(true);
+    expect(k.pruefeProzess(kette).ok).toBe(true);
+    expect(k.bpmn(kette).ok).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(20000);
+  }, 40000);
 });
 
 describe('MCP-Server', () => {
@@ -160,8 +214,9 @@ describe('MCP-Server', () => {
     frage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'prozess_pruefen', arguments: { text: wohngeld } } });
     frage({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'bpmn_erzeugen', arguments: { text: 'kein json' } } });
     frage({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'format_lesen', arguments: { art: 'prozess' } } });
+    kind.stdin.write('null\n[]\n5\n'); // ungueltige Anfragen duerfen den Server nicht beenden
     frage({ jsonrpc: '2.0', id: 6, method: 'gibt/es/nicht' });
-    await new Promise<void>((ok, nein) => { const t = setInterval(() => { if (antworten.length >= 6) { clearInterval(t); ok(); } }, 20); setTimeout(() => { clearInterval(t); nein(new Error(`nur ${antworten.length} Antworten`)); }, 8000); });
+    await new Promise<void>((ok, nein) => { const t = setInterval(() => { if (antworten.length >= 9) { clearInterval(t); ok(); } }, 20); setTimeout(() => { clearInterval(t); nein(new Error(`nur ${antworten.length} Antworten`)); }, 8000); });
     kind.kill();
     const nach = (id: number) => antworten.find((a) => a.id === id);
     expect(nach(1).result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
@@ -172,5 +227,6 @@ describe('MCP-Server', () => {
     expect(nach(4).result.isError).toBe(true);
     expect(nach(5).result.content[0].text).toContain('prozess-json/1');
     expect(nach(6).error.code).toBe(-32601);
+    expect(antworten.filter((a) => a.error?.code === -32600)).toHaveLength(3);
   });
 });

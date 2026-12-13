@@ -470,6 +470,20 @@ try {
   await seite.click('#einfuegen-uebernehmen');
   await seite.waitForSelector('#fehler:not([hidden])');
   pruefe(await seite.isVisible('#seite-modell'), 'Fehler beim Einfuegen wird nicht gezeigt');
+  await seite.click('.menue-punkt[data-seite="daten"]');
+  pruefe(await seite.inputValue('#einfuegen') === 'Das ist kein Prozess.', 'Fehlgeschlagenes Einfuegen leert das Eingabefeld');
+  // Qualitaetsurteil haengt an den Befunden, nicht am Hinweiskasten: Schliessen aendert das Urteil nicht (Befund F5)
+  const ohneBedingung = JSON.parse(/```json\n([\s\S]*?)```/.exec(readFileSync(join(faelle2, 'wohngeld_beantragen.md'), 'utf8'))[1]);
+  for (const s of ohneBedingung.schritte) if (Array.isArray(s.weiter) && s.weiter.length > 1) s.weiter = s.weiter.map((w) => (typeof w === 'string' ? w : w.zu));
+  await seite.click('.menue-punkt[data-seite="daten"]');
+  await seite.fill('#einfuegen', JSON.stringify(ohneBedingung));
+  await seite.click('#einfuegen-uebernehmen');
+  await seite.waitForFunction(() => document.getElementById('qualitaet-chip')?.textContent === 'Nachbesserung empfohlen');
+  pruefe(await seite.inputValue('#einfuegen') === '', 'Eingabefeld bleibt nach erfolgreichem Laden gefuellt');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('#hinweise details button');
+  await seite.click('.reiter[data-reiter="schritte"]');
+  pruefe(await seite.isHidden('#hinweise') && (await seite.textContent('#qualitaet-chip')) === 'Nachbesserung empfohlen', 'Schliessen der Hinweise macht aus dem Urteil ein Bestanden');
   // Beispiele: Prozess und Analyse ohne eigene Datei
   await seite.click('#beispiel');
   await seite.waitForFunction(() => document.getElementById('prozessname').textContent === 'Wohngeld beantragen');

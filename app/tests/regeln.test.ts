@@ -64,6 +64,51 @@ describe('Modellierungsregeln', () => {
   });
 });
 
+describe('Regeln ohne Fehlalarm', () => {
+  const mitText = (text: string) => { const r = basis(); r.schritte[1].beschreibung = text; return pruefeRegeln(lade(r)).filter((x) => x.code === 'regel_personendaten').map((x) => x.werte.art); };
+  it('haelt Beleg- und Aktenzeichen nicht fuer Telefonnummern', () => {
+    for (const text of ['Belegnummer 0012345678 erfassen', 'Aktenzeichen 0471 123456 vergeben', 'Hotline 0800 1234567 nennen', 'Am 01.02.2026 an 80331 München, 1.250,00 EUR'])
+      expect(mitText(text)).toEqual([]);
+    expect(mitText('Rückruf unter Tel. 089 1234567')).toEqual(['Telefonnummer']);
+    expect(mitText('Rückruf unter +49 89 1234567')).toEqual(['Telefonnummer']);
+  });
+  it('stuft Personenbezug und doppelte Namen als Empfehlung ein', () => {
+    const r = basis(); r.schritte[1].beschreibung = 'Eingang über wohngeld@stadt-beispiel.de'; r.schritte[3].name = 'Antrag prüfen';
+    const b = pruefeRegeln(lade(r));
+    expect(b.map((x) => x.code)).toEqual(expect.arrayContaining(['regel_personendaten', 'regel_name_doppelt']));
+    expect(qualitaet(b)).toBe('hinweise');
+  });
+  it('meldet gleichnamige Endereignisse und dieselbe Aufgabe bei zwei Rollen nicht als Doppel', () => {
+    const r = basis(); r.schritte[4].name = 'Ende'; r.schritte[5].name = 'Ende';
+    r.pools[0].lanes.push({ id: 'tl', name: 'Teamleitung' }); r.schritte[3].name = 'Antrag prüfen'; r.schritte[3].lane = 'tl';
+    expect(codes(r)).not.toContain('regel_name_doppelt');
+  });
+  it('unterscheidet offene Teilung (Empfehlung) von wartender Zusammenfuehrung (Nachbesserung)', () => {
+    const offen = basis();
+    offen.schritte[2] = { id: 'g', typ: 'parallel', name: '', lane: 'sb', weiter: ['b', 'e2'] } as never;
+    expect(qualitaet(pruefeRegeln(lade(offen)))).toBe('hinweise');
+    const wartet = basis();
+    wartet.schritte[3].weiter = ['j']; wartet.schritte[2].weiter = [{ zu: 'b', bedingung: 'ja' }, { zu: 'j', bedingung: 'nein' }];
+    wartet.schritte[5] = { id: 'j', typ: 'parallel', name: '', lane: 'sb', weiter: ['e'] } as never;
+    wartet.schritte[3].weiter = ['j'];
+    const b = pruefeRegeln(lade(wartet));
+    expect(b.map((x) => x.code)).toContain('regel_parallel_wartet');
+    expect(qualitaet(b)).toBe('nachbessern');
+  });
+  it('kennt gaengige Abkuerzungen und roemische Zahlen', () => {
+    const r = basis(); r.schritte[1].name = 'Anspruch nach SGB II im DMS prüfen';
+    expect(codes(r)).not.toContain('regel_abkuerzung');
+  });
+  it('verlangt fuer eine zusammenfuehrende Entscheidung keinen Namen', () => {
+    const r = basis();
+    r.schritte[5] = { id: 'e2', typ: 'entscheidung', name: '', lane: 'sb', weiter: ['e'] } as never;
+    r.schritte[3].weiter = ['e2'];
+    expect(pruefe(r).befunde.map((x) => x.code)).not.toContain('schritt_ohne_name');
+    const v = basis(); v.schritte[2].name = '';
+    expect(pruefe(v).befunde.map((x) => x.code)).toContain('schritt_ohne_name');
+  });
+});
+
 describe('Steckbrief', () => {
   const t = (k: string, w: Record<string, string | number> = {}) => `${k}${Object.values(w).length ? `(${Object.values(w).join(',')})` : ''}`;
   it('enthaelt alle Abschnitte, jeden Schritt und setzt nn fuer Unbekanntes', () => {
@@ -78,5 +123,16 @@ describe('Steckbrief', () => {
   it('maskiert Tabellenzeichen und Zeilenumbrueche aus dem Prozess', () => {
     const r = basis(); r.schritte[1].beschreibung = 'A | B\nC';
     expect(steckbrief(lade(r), t, 'x')).toContain('A \\| B C');
+  });
+  it('laesst Text aus dem Prozess nie als Ueberschrift, Bild, Link oder HTML wirken', () => {
+    const r = basis();
+    r.name = 'N\n# Neu <img src=x onerror=alert(1)>';
+    r.zusammenfassung = '![x](https://evil.example/p.png) <script>x</script>\n# Kopf\n- Punkt';
+    r.pools[0].name = 'a\\|b|c';
+    const md = steckbrief(lade(r), t, 'x', ['[klick](https://evil.example)']);
+    expect(md).not.toMatch(/<img|<script|!\[x\]\(|\[klick\]\(/);
+    expect(md.split('\n').filter((z) => /^# /.test(z))).toHaveLength(1);
+    expect(md).not.toMatch(/^- Punkt/m);
+    expect(md).toContain('a\\\\\\|b\\|c');
   });
 });
