@@ -38,6 +38,10 @@ describe('Pruefung', () => {
     ['id_ungueltig', (p) => { p.schritte[1].id = 'k antrag'; }],
     ['id_doppelt', (p) => { p.schritte[1].id = 'k_start'; }],
     ['typ_unbekannt', (p) => { p.schritte[1].typ = 'wolke'; }],
+    // Geerbte Eigenschaften der Typtabelle sind keine Schritttypen (Codex-Befund)
+    ['typ_unbekannt', (p) => { p.schritte[1].typ = 'constructor'; }],
+    ['typ_unbekannt', (p) => { p.schritte[1].typ = '__proto__'; }],
+    ['typ_unbekannt', (p) => { p.schritte[1].typ = 'toString'; }],
     ['lane_unbekannt', (p) => { p.schritte[1].lane = 'gibtsnicht'; }],
     ['ziel_unbekannt', (p) => { p.schritte[0].weiter = ['nirgends']; }],
     ['ziel_anderer_pool', (p) => { p.schritte[1].weiter = ['o_pruefen']; }],

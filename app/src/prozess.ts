@@ -92,7 +92,9 @@ export function pruefe(rohWert: unknown): Ergebnis {
   for (const s of liste(roh.schritte).map(objekt)) {
     const id = text(s.id);
     if (!merke(id, 'Schritt')) continue;
-    const typ = TYPEN[text(s.typ).toLowerCase()];
+    // Nur eigene Eintraege der Tabelle: 'constructor' oder '__proto__' sind keine Schritttypen
+    const typName = text(s.typ).toLowerCase();
+    const typ = Object.hasOwn(TYPEN, typName) ? TYPEN[typName] : undefined;
     if (!typ) { fehler('typ_unbekannt', { schritt: id, typ: text(s.typ) || '–' }); continue; }
     const lane = text(s.lane);
     const pool = poolVonLane.get(lane);

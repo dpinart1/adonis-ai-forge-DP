@@ -24,8 +24,20 @@ if (uebernommen) {
   writeFileSync(ziel, `${JSON.stringify(inhalt, null, 2)}\n`, { mode: 0o600 });
   console.log(`Ihre Einstellungen wurden uebernommen und fuer den Rechner "${inhalt.rechner}" ausgestellt (Betriebsart ${art}):\n  ${ziel}`);
 } else if (existsSync(ziel)) {
-  console.log(`Es gibt schon eine Konfiguration, sie bleibt unveraendert:\n  ${ziel}`);
-  console.log(`Fuer die Betriebsart ${art} dort "modus": "${art}" eintragen (Vorlage: werkbank.config.beispiel.json).`);
+  // Eine Konfiguration aus der Zeit vor der Rechnerbindung (etwa vom Installer uebernommen) bekommt sie hier, die
+  // Einstellungen bleiben. Eine Bindung an einen anderen Rechner wird nicht umgeschrieben.
+  let da = null;
+  try { const roh = JSON.parse(readFileSync(ziel, 'utf8').replace(/^\uFEFF/, '')); if (roh && typeof roh === 'object' && !Array.isArray(roh)) da = roh; } catch { /* unlesbar: nicht anfassen */ }
+  if (da && !String(da.rechner ?? '').trim()) {
+    const inhalt = { ...da, modus: String(da.modus ?? '').trim() || art, rechner: rechnerName() };
+    writeFileSync(ziel, `${JSON.stringify(inhalt, null, 2)}\n`, { mode: 0o600 });
+    console.log(`Die vorhandene Konfiguration wurde fuer den Rechner "${inhalt.rechner}" ausgestellt, Ihre Einstellungen bleiben (Betriebsart ${inhalt.modus}):\n  ${ziel}`);
+    if (inhalt.modus !== art) console.log(`Fuer die Betriebsart ${art} dort "modus": "${art}" eintragen.`);
+  } else {
+    console.log(`Es gibt schon eine Konfiguration, sie bleibt unveraendert:\n  ${ziel}`);
+    if (da && String(da.rechner).trim()) console.log(`Sie ist fuer den Rechner "${da.rechner}" ausgestellt; dieser Rechner heisst "${rechnerName()}".`);
+    console.log(`Fuer die Betriebsart ${art} dort "modus": "${art}" eintragen (Vorlage: werkbank.config.beispiel.json).`);
+  }
 } else {
   mkdirSync(dirname(ziel), { recursive: true });
   const inhalt = art === 'flow'

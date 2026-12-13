@@ -631,6 +631,23 @@ try {
   await seite.setInputFiles('#datei', join(faelle2, 'wohngeld_beantragen_analyse.md'));
   await seite.waitForSelector('#befundliste article');
   await seite.screenshot({ path: join(ausgabe, `${art}-kopierweg.png`) });
+  // Der angezeigte Auftrag folgt dem Modell: nach einer Aenderung von Hand und nach Rueckgaengig (Codex-Befund)
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  await seite.click('#weg button[data-wert="aendern"]');
+  pruefe((await seite.inputValue('#kopie-text')).includes('"name":"Wohngeld beantragen"'), 'Kopierweg: Auftrag zeigt den geladenen Prozess nicht');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('#leinwand [data-element-id="S_k_antrag"]');
+  await seite.waitForSelector('#b-name');
+  await seite.fill('#b-name', 'Antrag von Hand umbenannt');
+  await seite.click('#b-uebernehmen');
+  await seite.waitForFunction(() => document.querySelector('#leinwand')?.textContent.includes('von Hand'));
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  pruefe((await seite.inputValue('#kopie-text')).includes('Antrag von Hand umbenannt'), 'Kopierweg: Auftrag zeigt nach einer Aenderung von Hand den alten Prozess');
+  await seite.click('.menue-punkt[data-seite="modell"]');
+  await seite.click('#rueckgaengig');
+  await seite.waitForFunction(() => !document.querySelector('#leinwand')?.textContent.includes('von Hand'));
+  await seite.click('.menue-punkt[data-seite="assistent"]');
+  pruefe(!(await seite.inputValue('#kopie-text')).includes('Antrag von Hand umbenannt'), 'Kopierweg: Auftrag zeigt nach Rueckgaengig den verworfenen Stand');
 
   pruefe(konsole.length === 0, `Konsolenfehler: ${konsole.slice(0, 3).join(' | ')}`);
   pruefe(fremd.length === 0, `Anfragen nach aussen: ${fremd.slice(0, 3).join(', ')}`);

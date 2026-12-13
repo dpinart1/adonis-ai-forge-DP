@@ -405,6 +405,7 @@ async function uebernimm(neu: Prozess, danach?: Bezug, alsRueckschritt = false):
   elemente = (await modell.lade(xml, diagrammFarben(), markenIst())).elemente;
   nachLaden();
   knoepfe(); zeichneHinweise(); zeichneAnalyse(); zeichneDetail(); zeigeSeite(seite);
+  assistent.zeichne(); // der Auftrag im Kopierweg und sein Urteil gehoeren zum aktuellen Prozess
   if (danach) modell.zeige(elementVon(danach));
 }
 function rueckgaengig(): void { const vorher = verlauf.pop(); if (vorher) { ladefehler = null; zeichneLadefehler(); void uebernimm(vorher, undefined, true); } }
