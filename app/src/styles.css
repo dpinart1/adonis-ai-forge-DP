@@ -278,3 +278,8 @@ button.marke-chip { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 #leinwand .djs-minimap .map { width: 240px; height: 135px; }
+
+/* Kopierweg im Assistenten: Auftrag und Antwort ueber die ganze Breite, mit Abstand zu den Knoepfen */
+.kachel > textarea.eingabe { display: block; width: 100%; margin: var(--abstand-3) 0; }
+#kopie-text { font-family: ui-monospace, monospace; font-size: var(--schrift-xs); }
+#kopie-zeichen { align-self: center; }
